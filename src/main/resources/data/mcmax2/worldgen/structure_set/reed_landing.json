@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "mcmax2:reed_landing",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 38,
+    "separation": 18,
+    "salt": 771902
+  }
+}

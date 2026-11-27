@@ -1,0 +1,15 @@
+{
+  "name": "mcmax2:sunworn_aqueduct",
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mcmax2:sunworn_aqueduct",
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

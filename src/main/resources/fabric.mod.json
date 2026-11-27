@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "mcmax2",
+  "version": "${version}",
+  "name": "McMax 2 • Continental Wilderness",
+  "description": "Continental biomes, 50 living wildlife species, custom player-built sailing ships, volumetric weather & tornadoes, unified farming hydrology, and connected watersheds over Terrain Diffusion.",
+  "authors": ["McMax Team"],
+  "icon": "assets/mcmax2/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.mcmax.wilds.Wilderness"],
+    "client": ["dev.mcmax.wilds.client.WildernessClient"]
+  },
+  "mixins": ["mcmax2.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "terrain-diffusion-mc": ">=2.2.0- <2.3.0-",
+    "mcmax_watershed": "${version}"
+  },
+  "suggests": {"distanthorizons": "*"}
+}

@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "mcmax2:dolomite",
+    "mcmax2:fieldstone",
+    "mcmax2:sluice_gate"
+  ]
+}

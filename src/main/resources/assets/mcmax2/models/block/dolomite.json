@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "mcmax2:block/dolomite_top",
+    "side": "mcmax2:block/dolomite"
+  }
+}

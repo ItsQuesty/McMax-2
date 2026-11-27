@@ -1,0 +1,5 @@
+renderDistance:12
+resourcePacks:["vanilla","fabric","file/McMax-Watershed-32.zip"]
+simulationDistance:6
+overrideWidth:1920
+overrideHeight:1080

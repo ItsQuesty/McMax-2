@@ -1,0 +1,4 @@
+{
+  "required":true,"package":"dev.mcmax.wilds.mixin","compatibilityLevel":"JAVA_21",
+  "mixins":["SurfaceMixin","ServerWeatherMixin","LocalRainMixin","RingPlacementMixin","VanillaEcosystemMixin","WorldScaleManagerMixin","WorldScaleSelectionStateMixin","BoatLifeboatMixin","VesselCollisionMixin","VesselLadderMixin","VesselDryHullMixin"],"client":["SkyMixin","FogMixin","VesselDryCameraMixin"],"injectors":{"defaultRequire":1}
+}

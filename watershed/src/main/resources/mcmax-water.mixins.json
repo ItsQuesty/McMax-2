@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "package": "dev.mcmax.water.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "FluidTickMixin",
+    "GlacierSnowMixin",
+    "WaterInfiniteMixin",
+    "FluidDrainMixin",
+    "BucketItemMixin",
+    "GlassBottleMixin",
+    "SpongeMixin",
+    "IceMeltMixin",
+    "WorldBlockChangeMixin",
+    "FarmlandIrrigationMixin",
+    "CropGrowthWatershedMixin",
+    "SugarCaneWatershedMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

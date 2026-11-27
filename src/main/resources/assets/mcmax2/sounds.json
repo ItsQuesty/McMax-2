@@ -1,0 +1,288 @@
+{
+  "entity.wolf.howl": {
+    "subtitle": "subtitles.mcmax2.entity.wolf.howl",
+    "sounds": [
+      "mcmax2:entity/wolf/howl_1",
+      "mcmax2:entity/wolf/howl_2"
+    ]
+  },
+  "entity.deer.call": {
+    "subtitle": "subtitles.mcmax2.entity.deer.call",
+    "sounds": [
+      "mcmax2:entity/deer/call_1",
+      "mcmax2:entity/deer/call_2"
+    ]
+  },
+  "entity.duck.quack": {
+    "subtitle": "subtitles.mcmax2.entity.duck.quack",
+    "sounds": [
+      "mcmax2:entity/duck/quack_1",
+      "mcmax2:entity/duck/quack_2"
+    ]
+  },
+  "entity.owl.hoot": {
+    "subtitle": "subtitles.mcmax2.entity.owl.hoot",
+    "sounds": [
+      "mcmax2:entity/owl/hoot_1",
+      "mcmax2:entity/owl/hoot_2"
+    ]
+  },
+  "entity.eagle.cry": {
+    "subtitle": "subtitles.mcmax2.entity.eagle.cry",
+    "sounds": [
+      "mcmax2:entity/eagle/cry_1",
+      "mcmax2:entity/eagle/cry_2"
+    ]
+  },
+  "entity.seagull.call": {
+    "subtitle": "subtitles.mcmax2.entity.seagull.call",
+    "sounds": [
+      "mcmax2:entity/seagull/call_1",
+      "mcmax2:entity/seagull/call_2"
+    ]
+  },
+  "entity.ptarmigan.cluck": {
+    "subtitle": "subtitles.mcmax2.entity.ptarmigan.cluck",
+    "sounds": [
+      "mcmax2:entity/ptarmigan/cluck_1",
+      "mcmax2:entity/ptarmigan/cluck_2"
+    ]
+  },
+  "entity.bigcat.growl": {
+    "subtitle": "subtitles.mcmax2.entity.bigcat.growl",
+    "sounds": [
+      "mcmax2:entity/bigcat/growl_1",
+      "mcmax2:entity/bigcat/growl_2"
+    ]
+  },
+  "entity.bear.roar": {
+    "subtitle": "subtitles.mcmax2.entity.bear.roar",
+    "sounds": [
+      "mcmax2:entity/bear/roar_1",
+      "mcmax2:entity/bear/roar_2"
+    ]
+  },
+  "entity.crocodile.bellow": {
+    "subtitle": "subtitles.mcmax2.entity.crocodile.bellow",
+    "sounds": [
+      "mcmax2:entity/crocodile/bellow_1",
+      "mcmax2:entity/crocodile/bellow_2"
+    ]
+  },
+  "entity.rattlesnake.rattle": {
+    "subtitle": "subtitles.mcmax2.entity.rattlesnake.rattle",
+    "sounds": [
+      "mcmax2:entity/rattlesnake/rattle_1",
+      "mcmax2:entity/rattlesnake/rattle_2"
+    ]
+  },
+  "entity.beaver.slap": {
+    "subtitle": "subtitles.mcmax2.entity.beaver.slap",
+    "sounds": [
+      "mcmax2:entity/beaver/slap"
+    ]
+  },
+  "entity.otter.chirp": {
+    "subtitle": "subtitles.mcmax2.entity.otter.chirp",
+    "sounds": [
+      "mcmax2:entity/otter/chirp_1",
+      "mcmax2:entity/otter/chirp_2"
+    ]
+  },
+  "entity.seal.bark": {
+    "subtitle": "subtitles.mcmax2.entity.seal.bark",
+    "sounds": [
+      "mcmax2:entity/seal/bark_1",
+      "mcmax2:entity/seal/bark_2"
+    ]
+  },
+  "entity.boar.grunt": {
+    "subtitle": "subtitles.mcmax2.entity.boar.grunt",
+    "sounds": [
+      "mcmax2:entity/boar/grunt_1",
+      "mcmax2:entity/boar/grunt_2"
+    ]
+  },
+  "entity.orca.call": {
+    "subtitle": "subtitles.mcmax2.entity.orca.call",
+    "sounds": [
+      "mcmax2:entity/orca/call_1",
+      "mcmax2:entity/orca/call_2"
+    ]
+  },
+  "entity.mouse.squeak": {
+    "subtitle": "subtitles.mcmax2.entity.mouse.squeak",
+    "sounds": [
+      "mcmax2:entity/mouse/squeak_1",
+      "mcmax2:entity/mouse/squeak_2"
+    ]
+  },
+  "entity.raccoon.chitter": {
+    "subtitle": "subtitles.mcmax2.entity.raccoon.chitter",
+    "sounds": [
+      "mcmax2:entity/raccoon/chitter_1",
+      "mcmax2:entity/raccoon/chitter_2"
+    ]
+  },
+  "entity.leviathan.roar": {
+    "subtitle": "subtitles.mcmax2.entity.leviathan.roar",
+    "sounds": [
+      "mcmax2:entity/leviathan/roar_1",
+      "mcmax2:entity/leviathan/roar_2"
+    ]
+  },
+  "entity.leviathan.shockwave": {
+    "subtitle": "subtitles.mcmax2.entity.leviathan.shockwave",
+    "sounds": [
+      "mcmax2:entity/leviathan/shockwave"
+    ]
+  },
+  "entity.kraken.call": {
+    "subtitle": "subtitles.mcmax2.entity.kraken.call",
+    "sounds": [
+      "mcmax2:entity/kraken/call_1",
+      "mcmax2:entity/kraken/call_2"
+    ]
+  },
+  "entity.kraken.maelstrom": {
+    "subtitle": "subtitles.mcmax2.entity.kraken.maelstrom",
+    "sounds": [
+      "mcmax2:entity/kraken/maelstrom"
+    ]
+  },
+  "entity.angler.snap": {
+    "subtitle": "subtitles.mcmax2.entity.angler.snap",
+    "sounds": [
+      "mcmax2:entity/angler/snap"
+    ]
+  },
+  "entity.jellyfish.pulse": {
+    "subtitle": "subtitles.mcmax2.entity.jellyfish.pulse",
+    "sounds": [
+      "mcmax2:entity/jellyfish/pulse"
+    ]
+  },
+  "block.hydrothermal.rumble": {
+    "subtitle": "subtitles.mcmax2.block.hydrothermal.rumble",
+    "sounds": [
+      "mcmax2:block/hydrothermal/rumble"
+    ]
+  },
+  "weather.wind_gust": {
+    "subtitle": "subtitles.mcmax2.weather.wind_gust",
+    "sounds": [
+      "mcmax2:weather/wind_gust_1",
+      "mcmax2:weather/wind_gust_2"
+    ]
+  },
+  "weather.hail": {
+    "subtitle": "subtitles.mcmax2.weather.hail",
+    "sounds": [
+      "mcmax2:weather/hail"
+    ]
+  },
+  "weather.tornado_roar": {
+    "subtitle": "subtitles.mcmax2.weather.tornado_roar",
+    "sounds": [
+      "mcmax2:weather/tornado_roar_1",
+      "mcmax2:weather/tornado_roar_2"
+    ]
+  },
+  "weather.hurricane_gale": {
+    "subtitle": "subtitles.mcmax2.weather.hurricane_gale",
+    "sounds": [
+      "mcmax2:weather/hurricane_gale_1",
+      "mcmax2:weather/hurricane_gale_2"
+    ]
+  },
+  "weather.thunder_crack": {
+    "subtitle": "subtitles.mcmax2.weather.thunder_crack",
+    "sounds": [
+      "mcmax2:weather/thunder_crack_1",
+      "mcmax2:weather/thunder_crack_2"
+    ]
+  },
+  "weather.thunder_distant": {
+    "subtitle": "subtitles.mcmax2.weather.thunder_distant",
+    "sounds": [
+      "mcmax2:weather/thunder_distant_1",
+      "mcmax2:weather/thunder_distant_2"
+    ]
+  },
+  "weather.blizzard_howl": {
+    "subtitle": "subtitles.mcmax2.weather.blizzard_howl",
+    "sounds": [
+      "mcmax2:weather/blizzard_howl_1",
+      "mcmax2:weather/blizzard_howl_2"
+    ]
+  },
+  "weather.sandstorm_wind": {
+    "subtitle": "subtitles.mcmax2.weather.sandstorm_wind",
+    "sounds": [
+      "mcmax2:weather/sandstorm_wind_1",
+      "mcmax2:weather/sandstorm_wind_2"
+    ]
+  },
+  "weather.rain_heavy": {
+    "subtitle": "subtitles.mcmax2.weather.rain_heavy",
+    "sounds": [
+      "mcmax2:weather/rain_heavy_1",
+      "mcmax2:weather/rain_heavy_2"
+    ]
+  },
+  "weather.sleet_patter": {
+    "subtitle": "subtitles.mcmax2.weather.sleet_patter",
+    "sounds": [
+      "mcmax2:weather/sleet_patter"
+    ]
+  },
+  "water.brook_babble": {
+    "subtitle": "subtitles.mcmax2.water.brook_babble",
+    "sounds": [
+      "mcmax2:water/brook_babble_1",
+      "mcmax2:water/brook_babble_2"
+    ]
+  },
+  "water.river_rush": {
+    "subtitle": "subtitles.mcmax2.water.river_rush",
+    "sounds": [
+      "mcmax2:water/river_rush_1",
+      "mcmax2:water/river_rush_2"
+    ]
+  },
+  "water.rapids_roar": {
+    "subtitle": "subtitles.mcmax2.water.rapids_roar",
+    "sounds": [
+      "mcmax2:water/rapids_roar_1",
+      "mcmax2:water/rapids_roar_2"
+    ]
+  },
+  "water.waterfall_thunder": {
+    "subtitle": "subtitles.mcmax2.water.waterfall_thunder",
+    "sounds": [
+      "mcmax2:water/waterfall_thunder_1",
+      "mcmax2:water/waterfall_thunder_2"
+    ]
+  },
+  "nautical.sail_billow": {
+    "subtitle": "subtitles.mcmax2.nautical.sail_billow",
+    "sounds": [
+      "mcmax2:nautical/sail_billow_1",
+      "mcmax2:nautical/sail_billow_2"
+    ]
+  },
+  "nautical.hull_creak": {
+    "subtitle": "subtitles.mcmax2.nautical.hull_creak",
+    "sounds": [
+      "mcmax2:nautical/hull_creak_1",
+      "mcmax2:nautical/hull_creak_2"
+    ]
+  },
+  "nautical.bow_wake": {
+    "subtitle": "subtitles.mcmax2.nautical.bow_wake",
+    "sounds": [
+      "mcmax2:nautical/bow_wake_1",
+      "mcmax2:nautical/bow_wake_2"
+    ]
+  }
+}

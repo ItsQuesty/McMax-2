@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:jigsaw",
+  "biomes": [
+    "mcmax2:chalk_sea_cliffs",
+    "mcmax2:stormwrack_strand",
+    "mcmax2:basalt_headlands",
+    "mcmax2:fjord_shingle",
+    "mcmax2:icefoot_coast",
+    "mcmax2:coral_sand_cays",
+    "mcmax2:pandanus_strand"
+  ],
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "beard_thin",
+  "start_pool": "mcmax2:headland_beacon",
+  "size": 1,
+  "start_height": {
+    "absolute": -1
+  },
+  "project_start_to_heightmap": "WORLD_SURFACE_WG",
+  "max_distance_from_center": 32,
+  "use_expansion_hack": false
+}

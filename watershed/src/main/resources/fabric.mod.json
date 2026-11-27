@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "mcmax_watershed",
+  "version": "${version}",
+  "name": "McMax Watershed",
+  "description": "Drainage, finite water storage, river currents, salinity, unified farming irrigation, and player-built diversions for McMax 2.",
+  "authors": ["McMax Team"],
+  "icon": "assets/mcmax2/icon.png",
+  "environment": "*",
+  "entrypoints": {"main": ["dev.mcmax.water.WatershedMod"]},
+  "mixins": ["mcmax-water.mixins.json"],
+  "depends": {"fabricloader": ">=0.16.0", "fabric-api": "*", "minecraft": "1.21.1", "java": ">=21"}
+}

@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:jigsaw",
+  "biomes": [
+    "mcmax2:windcut_palisades",
+    "mcmax2:cathedral_spruce",
+    "mcmax2:lichen_pine_barrens",
+    "mcmax2:amber_tamarack_fens",
+    "mcmax2:mossy_boulder_taiga",
+    "mcmax2:black_spruce_bog",
+    "mcmax2:frost_larch_valley",
+    "mcmax2:snowbow_pines",
+    "mcmax2:heather_highlands",
+    "mcmax2:wildflower_cirques",
+    "mcmax2:granite_tors",
+    "mcmax2:krummholz_ridge",
+    "mcmax2:knife_edge_aretes",
+    "mcmax2:dolomite_spires",
+    "mcmax2:blue_scree_amphitheatre"
+  ],
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "beard_thin",
+  "start_pool": "mcmax2:fell_bothy",
+  "size": 1,
+  "start_height": {
+    "absolute": -1
+  },
+  "project_start_to_heightmap": "WORLD_SURFACE_WG",
+  "max_distance_from_center": 32,
+  "use_expansion_hack": false
+}

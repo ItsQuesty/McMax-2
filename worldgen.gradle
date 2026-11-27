@@ -1,0 +1,1076 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+
+// Author the ecology once. Import vanilla spawn/ore/structure membership from precisely this game version.
+def catalog = file('src/main/resources/mcmax-biomes.tsv')
+def habitatCatalog = file('src/main/resources/mcmax-habitats.tsv')
+def generated = layout.buildDirectory.dir('generated/wilderness')
+def gameFiles = providers.provider { loom.minecraftProvider.minecraftJars }
+tasks.register('generateBiomes') {
+    inputs.file file('worldgen.gradle')
+    inputs.file catalog
+    inputs.file habitatCatalog
+    inputs.files gameFiles
+    outputs.dir generated
+    doLast {
+        File out = generated.get().asFile
+        project.delete(out)
+        def write = { String path, Object json ->
+            File target = new File(out, path)
+            target.parentFile.mkdirs()
+            target.setText(JsonOutput.toJson(json), 'UTF-8')
+        }
+        def rows = catalog.getText('UTF-8').readLines().findAll { it && !it.startsWith('#') }.collect { it.split(/\|/, -1) }
+        assert rows.collect { it[0] }.unique(false).size() == rows.size()
+        def habitats = habitatCatalog.readLines('UTF-8').findAll { it && !it.startsWith('#') }
+            .collectEntries { def row=it.split(/\|/,-1); [(row[0]):row] }
+        assert habitats.keySet() == rows.collect { it[0] }.toSet()
+        def game = gameFiles.get().find { path ->
+            new ZipFile(path.toFile()).withCloseable { it.getEntry('data/minecraft/worldgen/biome/plains.json') != null }
+        }
+        new ZipFile(game.toFile()).withCloseable { jar ->
+            def read = { String path -> jar.getInputStream(jar.getEntry(path)).withCloseable { new JsonSlurper().parse(it) } }
+            def lang = [
+                'block.mcmax2.fieldstone':'Lichen Fieldstone',
+                'block.mcmax2.dolomite':'Bedded Dolomite',
+                'generator.mcmax2.continents':'McMax 2 • Continents',
+                'generator.mcmax2.field_atlas':'McMax 2 • Biome Field Atlas',
+                'generator.mcmax2.water_demo':'McMax 2 • Waterworks Proving Ground',
+                'subtitles.mcmax2.entity.wolf.howl':'Wolf howls',
+                'subtitles.mcmax2.entity.deer.call':'Deer calls',
+                'subtitles.mcmax2.entity.duck.quack':'Mallard quacks',
+                'subtitles.mcmax2.entity.owl.hoot':'Owl hoots',
+                'subtitles.mcmax2.entity.eagle.cry':'Golden Eagle cries',
+                'subtitles.mcmax2.entity.seagull.call':'Seagull calls',
+                'subtitles.mcmax2.entity.ptarmigan.cluck':'Ptarmigan clucks',
+                'subtitles.mcmax2.entity.bigcat.growl':'Wild cat growls',
+                'subtitles.mcmax2.entity.bear.roar':'Grizzly Bear roars',
+                'subtitles.mcmax2.entity.crocodile.bellow':'Crocodile bellows',
+                'subtitles.mcmax2.entity.rattlesnake.rattle':'Rattlesnake rattles',
+                'subtitles.mcmax2.entity.beaver.slap':'Beaver slaps tail',
+                'subtitles.mcmax2.entity.otter.chirp':'River creature chirps',
+                'subtitles.mcmax2.entity.seal.bark':'Harbor Seal barks',
+                'subtitles.mcmax2.entity.boar.grunt':'Wild Boar grunts',
+                'subtitles.mcmax2.entity.orca.call':'Orca calls',
+                'subtitles.mcmax2.entity.mouse.squeak':'Field Mouse squeaks',
+                'subtitles.mcmax2.entity.raccoon.chitter':'Raccoon chitters',
+                'subtitles.mcmax2.entity.leviathan.roar':'Abyssal Leviathan bellows',
+                'subtitles.mcmax2.entity.leviathan.shockwave':'Abyssal pressure wave',
+                'subtitles.mcmax2.entity.kraken.call':'Abyssal Kraken groans',
+                'subtitles.mcmax2.entity.kraken.maelstrom':'Kraken whirlpool surges',
+                'subtitles.mcmax2.entity.angler.snap':'Anglerfish snaps',
+                'subtitles.mcmax2.entity.jellyfish.pulse':'Jellyfish pulses',
+                'subtitles.mcmax2.block.hydrothermal.rumble':'Hydrothermal vent rumbles',
+                'subtitles.mcmax2.weather.wind_gust':'Wind gusts',
+                'subtitles.mcmax2.weather.hail':'Hail patters',
+                'subtitles.mcmax2.weather.tornado_roar':'Tornado roars',
+                'subtitles.mcmax2.weather.hurricane_gale':'Hurricane gale howls',
+                'subtitles.mcmax2.weather.thunder_crack':'Thunder cracks overhead',
+                'subtitles.mcmax2.weather.thunder_distant':'Distant thunder rumbles',
+                'subtitles.mcmax2.weather.blizzard_howl':'Blizzard wind howls',
+                'subtitles.mcmax2.weather.sandstorm_wind':'Sandstorm wind whips',
+                'subtitles.mcmax2.weather.rain_heavy':'Torrential rain pours',
+                'subtitles.mcmax2.weather.sleet_patter':'Icy sleet patters',
+                'subtitles.mcmax2.water.brook_babble':'Brook babbles',
+                'subtitles.mcmax2.water.river_rush':'River rushes',
+                'subtitles.mcmax2.water.rapids_roar':'Whitewater rapids roar',
+                'subtitles.mcmax2.water.waterfall_thunder':'Waterfall thunders',
+                'subtitles.mcmax2.nautical.sail_billow':'Sails snap and billow',
+                'subtitles.mcmax2.nautical.hull_creak':'Ship timbers creak',
+                'subtitles.mcmax2.nautical.bow_wake':'Bow slices through waves'
+            ]
+
+            // 1. Ornamental & ecological wild plants (32)
+            def ornamentalPlants = [
+                'little_bluestem':'Little Bluestem', 'cottongrass':'Cottongrass', 'heather':'Heather', 'wild_oats':'Wild Oats',
+                'woodland_bluebell':'Woodland Bluebell', 'marsh_marigold':'Marsh Marigold', 'fireweed':'Fireweed', 'tufted_saxifrage':'Tufted Saxifrage',
+                'prairie_sage':'Prairie Sage', 'desert_marigold':'Desert Marigold', 'sea_thrift':'Sea Thrift',
+                'cattail':'Broadleaf Cattail', 'alpine_edelweiss':'Alpine Edelweiss', 'arctic_poppy':'Arctic Poppy',
+                'silver_lupine':'Silver Lupine', 'meadowsweet':'Meadowsweet', 'bog_myrtle':'Bog Myrtle',
+                'sword_fern':'Western Sword Fern', 'desert_agave':'Desert Agave', 'rock_lichen':'Alpine Rock Lichen',
+                'red_heliconia':'Red Heliconia', 'cloud_orchid':'Cloud Forest Orchid', 'arctic_willow':'Arctic Willow',
+                'sea_oats':'Coastal Sea Oats', 'blooming_yucca':'Blooming Yucca', 'foxglove':'Woodland Foxglove',
+                'wild_lavender':'Wild Lavender', 'alpine_gentian':'Alpine Gentian', 'golden_goldenrod':'Meadow Goldenrod',
+                'desert_ocotillo':'Desert Ocotillo', 'lady_slipper_orchid':"Lady's Slipper Orchid", 'glacier_lily':'Glacier Lily'
+            ]
+            ornamentalPlants.each { id,name ->
+                def key="mcmax2:${id}"
+                def texture="mcmax2:block/${id}"
+                lang["block.mcmax2.${id}"]=name
+                write("assets/mcmax2/blockstates/${id}.json",[variants:['':[model:texture]]])
+                write("assets/mcmax2/models/block/${id}.json",[parent:'minecraft:block/cross',textures:[cross:texture]])
+                write("assets/mcmax2/models/item/${id}.json",[parent:'minecraft:item/generated',textures:[layer0:texture]])
+                write("data/mcmax2/loot_table/blocks/${id}.json",[type:'minecraft:block',pools:[
+                    [rolls:1,entries:[[type:'minecraft:item',name:key]],conditions:[[condition:'minecraft:survives_explosion']]]]])
+            }
+
+            // Floating Water Lotus (3D pad + blooming lotus cross)
+            lang['block.mcmax2.water_lotus']='Flowering Water Lotus'
+            write('assets/mcmax2/blockstates/water_lotus.json',[variants:['':[model:'mcmax2:block/water_lotus']]])
+            write('assets/mcmax2/models/block/water_lotus.json',[
+                ambientocclusion:false,
+                textures:[pad:'mcmax2:block/water_lotus_pad',flower:'mcmax2:block/water_lotus_flower',particle:'mcmax2:block/water_lotus_pad'],
+                elements:[
+                    [from:[0,0.25,0],to:[16,0.25,16],faces:[up:[uv:[0,0,16,16],texture:'#pad'],down:[uv:[0,16,16,0],texture:'#pad']]],
+                    [from:[2,0.5,8],to:[14,12.5,8],rotation:[origin:[8,6.5,8],axis:'y',angle:45],shade:false,
+                        faces:[north:[uv:[0,0,16,16],texture:'#flower'],south:[uv:[0,0,16,16],texture:'#flower']]],
+                    [from:[2,0.5,8],to:[14,12.5,8],rotation:[origin:[8,6.5,8],axis:'y',angle:-45],shade:false,
+                        faces:[north:[uv:[0,0,16,16],texture:'#flower'],south:[uv:[0,0,16,16],texture:'#flower']]]
+                ]
+            ])
+            write('assets/mcmax2/models/item/water_lotus.json',[parent:'minecraft:item/generated',textures:[layer0:'mcmax2:block/water_lotus_pad',layer1:'mcmax2:block/water_lotus_flower']])
+            write('data/mcmax2/loot_table/blocks/water_lotus.json',[type:'minecraft:block',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:water_lotus']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+
+            // Freshwater Duckweed floating carpet
+            lang['block.mcmax2.duckweed']='Freshwater Duckweed'
+            write('assets/mcmax2/blockstates/duckweed.json',[variants:['':[model:'mcmax2:block/duckweed']]])
+            write('assets/mcmax2/models/block/duckweed.json',[
+                ambientocclusion:false,
+                textures:[pad:'mcmax2:block/duckweed',particle:'mcmax2:block/duckweed'],
+                elements:[[from:[0,0.25,0],to:[16,0.25,16],faces:[up:[uv:[0,0,16,16],texture:'#pad'],down:[uv:[0,16,16,0],texture:'#pad']]]]
+            ])
+            write('assets/mcmax2/models/item/duckweed.json',[parent:'minecraft:item/generated',textures:[layer0:'mcmax2:block/duckweed']])
+            write('data/mcmax2/loot_table/blocks/duckweed.json',[type:'minecraft:block',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:duckweed']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+
+            // Floating Water Hyacinth (3D pad + blooming lavender flower)
+            lang['block.mcmax2.water_hyacinth']='Water Hyacinth'
+            write('assets/mcmax2/blockstates/water_hyacinth.json',[variants:['':[model:'mcmax2:block/water_hyacinth']]])
+            write('assets/mcmax2/models/block/water_hyacinth.json',[
+                ambientocclusion:false,
+                textures:[pad:'mcmax2:block/water_hyacinth_pad',flower:'mcmax2:block/water_hyacinth_flower',particle:'mcmax2:block/water_hyacinth_pad'],
+                elements:[
+                    [from:[0,0.25,0],to:[16,0.25,16],faces:[up:[uv:[0,0,16,16],texture:'#pad'],down:[uv:[0,16,16,0],texture:'#pad']]],
+                    [from:[2,0.5,8],to:[14,12.5,8],rotation:[origin:[8,6.5,8],axis:'y',angle:45],shade:false,
+                        faces:[north:[uv:[0,0,16,16],texture:'#flower'],south:[uv:[0,0,16,16],texture:'#flower']]],
+                    [from:[2,0.5,8],to:[14,12.5,8],rotation:[origin:[8,6.5,8],axis:'y',angle:-45],shade:false,
+                        faces:[north:[uv:[0,0,16,16],texture:'#flower'],south:[uv:[0,0,16,16],texture:'#flower']]]
+                ]
+            ])
+            write('assets/mcmax2/models/item/water_hyacinth.json',[parent:'minecraft:item/generated',textures:[layer0:'mcmax2:block/water_hyacinth_pad',layer1:'mcmax2:block/water_hyacinth_flower']])
+            write('data/mcmax2/loot_table/blocks/water_hyacinth.json',[type:'minecraft:block',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:water_hyacinth']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+
+            // Submerged Freshwater, Marine & Abyssal Bioluminescent Flora (10 cross blocks)
+            def aquaticFlora = [
+                'river_pondweed':'Freshwater River Pondweed',
+                'river_moss_mat':'Submerged River Moss',
+                'sea_anemone':'Coastal Sea Anemone',
+                'red_kelp':'Crimson Red Kelp',
+                'starfish_cluster':'Sea Star Cluster',
+                'brain_sponge':'Golden Sea Sponge',
+                'glowing_sea_pen':'Luminous Sea Pen',
+                'luminous_sea_fan':'Luminous Sea Fan',
+                'abyssal_tube_worm':'Hydrothermal Tube Worms',
+                'abyssal_kelp':'Abyssal Bioluminescent Kelp'
+            ]
+            aquaticFlora.each { id,name ->
+                def texture="mcmax2:block/${id}"
+                lang["block.mcmax2.${id}"]=name
+                write("assets/mcmax2/blockstates/${id}.json",[variants:['':[model:texture]]])
+                write("assets/mcmax2/models/block/${id}.json",[parent:'minecraft:block/cross',textures:[cross:texture]])
+                write("assets/mcmax2/models/item/${id}.json",[parent:'minecraft:item/generated',textures:[layer0:texture]])
+                write("data/mcmax2/loot_table/blocks/${id}.json",[type:'minecraft:block',pools:[
+                    [rolls:1,entries:[[type:'minecraft:item',name:"mcmax2:${id}"]],conditions:[[condition:'minecraft:survives_explosion']]]]])
+            }
+
+            // Geological & Volcanic Blocks (Hydrothermal Vent, Volcanic Fumarole, Salt Crust, Volcanic Ash)
+            def ventFaces = { String tex -> ['up','down','north','south','east','west'].collectEntries { [(it):[texture:tex]] } }
+            lang['block.mcmax2.hydrothermal_vent']='Hydrothermal Black Smoker'
+            write('assets/mcmax2/blockstates/hydrothermal_vent.json',[variants:['':[model:'mcmax2:block/hydrothermal_vent']]])
+            write('assets/mcmax2/models/block/hydrothermal_vent.json',[
+                parent:'minecraft:block/block',
+                textures:[vent:'mcmax2:block/hydrothermal_vent',magma:'minecraft:block/magma',particle:'mcmax2:block/hydrothermal_vent'],
+                elements:[
+                    [from:[2,0,2],to:[14,6,14],faces:ventFaces('#vent')],
+                    [from:[4,6,4],to:[12,12,12],faces:ventFaces('#vent')],
+                    [from:[5,12,5],to:[11,15,11],faces:[
+                        up:[texture:'#magma'],down:[texture:'#vent'],
+                        north:[texture:'#vent'],south:[texture:'#vent'],east:[texture:'#vent'],west:[texture:'#vent']
+                    ]]
+                ]
+            ])
+            write('assets/mcmax2/models/item/hydrothermal_vent.json',[parent:'mcmax2:block/hydrothermal_vent'])
+            write('data/mcmax2/loot_table/blocks/hydrothermal_vent.json',[type:'minecraft:block',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:hydrothermal_vent']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+
+            lang['block.mcmax2.volcanic_fumarole']='Volcanic Fumarole'
+            write('assets/mcmax2/blockstates/volcanic_fumarole.json',[variants:['':[model:'mcmax2:block/volcanic_fumarole']]])
+            write('assets/mcmax2/models/block/volcanic_fumarole.json',[
+                parent:'minecraft:block/block',
+                textures:[vent:'mcmax2:block/volcanic_fumarole',magma:'minecraft:block/magma',particle:'mcmax2:block/volcanic_fumarole'],
+                elements:[
+                    [from:[1,0,1],to:[15,5,15],faces:ventFaces('#vent')],
+                    [from:[3,5,3],to:[13,9,13],faces:ventFaces('#vent')],
+                    [from:[5,9,5],to:[11,11,11],faces:[
+                        up:[texture:'#magma'],down:[texture:'#vent'],
+                        north:[texture:'#vent'],south:[texture:'#vent'],east:[texture:'#vent'],west:[texture:'#vent']
+                    ]]
+                ]
+            ])
+            write('assets/mcmax2/models/item/volcanic_fumarole.json',[parent:'mcmax2:block/volcanic_fumarole'])
+            write('data/mcmax2/loot_table/blocks/volcanic_fumarole.json',[type:'minecraft:block',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:volcanic_fumarole']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+
+            lang['block.mcmax2.salt_crust']='Sea Salt Crust'
+            write('assets/mcmax2/blockstates/salt_crust.json',[variants:['':[model:'mcmax2:block/salt_crust']]])
+            write('assets/mcmax2/models/block/salt_crust.json',[parent:'minecraft:block/cube_all',textures:[all:'mcmax2:block/salt_crust']])
+            write('assets/mcmax2/models/item/salt_crust.json',[parent:'mcmax2:block/salt_crust'])
+            write('data/mcmax2/loot_table/blocks/salt_crust.json',[type:'minecraft:block',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:sea_salt',functions:[[function:'minecraft:set_count',count:[min:2.0,max:4.0]]]]],conditions:[[condition:'minecraft:survives_explosion']]]]])
+
+            lang['block.mcmax2.volcanic_ash']='Volcanic Ash'
+            write('assets/mcmax2/blockstates/volcanic_ash.json',[variants:['':[model:'mcmax2:block/volcanic_ash']]])
+            write('assets/mcmax2/models/block/volcanic_ash.json',[parent:'minecraft:block/cube_all',textures:[all:'mcmax2:block/volcanic_ash']])
+            write('assets/mcmax2/models/item/volcanic_ash.json',[parent:'mcmax2:block/volcanic_ash'])
+            write('data/mcmax2/loot_table/blocks/volcanic_ash.json',[type:'minecraft:block',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:volcanic_ash']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+
+            // Animal-built physical shelters (Bird Nest, Beaver Lodge, Animal Burrow) — non-overlapping 3D models
+            def allFaces = { String tex -> ['up','down','north','south','east','west'].collectEntries { [(it):[texture:tex]] } }
+            lang['block.mcmax2.bird_nest']='Woven Bird Nest'
+            def nestVariants = [:]
+            (0..3).each { eggCount ->
+                def m = "mcmax2:block/bird_nest_eggs${eggCount}"
+                nestVariants["eggs=${eggCount}"] = [model:m]
+                def elems = [
+                    [from:[2,0,2],to:[14,2,14],faces:allFaces('#nest')],
+                    [from:[2,2,2],to:[4,5,14],faces:allFaces('#nest')],
+                    [from:[12,2,2],to:[14,5,14],faces:allFaces('#nest')],
+                    [from:[4,2,2],to:[12,5,4],faces:allFaces('#nest')],
+                    [from:[4,2,12],to:[12,5,14],faces:allFaces('#nest')]
+                ]
+                def eggBoxes = [[5,2,5,7,5,7],[9,2,5,11,5,7],[7,2,9,9,5,11]]
+                (0..<eggCount).each { i ->
+                    def b = eggBoxes[i]
+                    elems << [from:b.take(3),to:b.drop(3),faces:allFaces('#egg')]
+                }
+                write("assets/mcmax2/models/block/bird_nest_eggs${eggCount}.json",[
+                    parent:'minecraft:block/block',
+                    textures:[nest:'mcmax2:block/bird_nest',egg:'minecraft:block/calcite',particle:'mcmax2:block/bird_nest'],
+                    elements:elems
+                ])
+            }
+            write('assets/mcmax2/blockstates/bird_nest.json',[variants:nestVariants])
+            write('assets/mcmax2/models/item/bird_nest.json',[parent:'mcmax2:block/bird_nest_eggs2'])
+            write('data/mcmax2/loot_table/blocks/bird_nest.json',[type:'minecraft:block',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:bird_nest']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+
+            lang['block.mcmax2.beaver_lodge']='Beaver Lodge'
+            write('assets/mcmax2/blockstates/beaver_lodge.json',[variants:['':[model:'mcmax2:block/beaver_lodge']]])
+            write('assets/mcmax2/models/block/beaver_lodge.json',[
+                parent:'minecraft:block/block',
+                textures:[lodge:'mcmax2:block/beaver_lodge',particle:'mcmax2:block/beaver_lodge'],
+                elements:[
+                    [from:[1,0,1],to:[15,6,15],faces:allFaces('#lodge')],
+                    [from:[3,6,3],to:[13,11,13],faces:allFaces('#lodge')],
+                    [from:[5,11,5],to:[11,13,11],faces:allFaces('#lodge')]
+                ]
+            ])
+            write('assets/mcmax2/models/item/beaver_lodge.json',[parent:'mcmax2:block/beaver_lodge'])
+            write('data/mcmax2/loot_table/blocks/beaver_lodge.json',[type:'minecraft:block',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:stick',functions:[[function:'minecraft:set_count',count:[min:3.0,max:6.0]]]]],conditions:[[condition:'minecraft:survives_explosion']]]]])
+
+            lang['block.mcmax2.animal_burrow']='Wild Animal Burrow'
+            write('assets/mcmax2/blockstates/animal_burrow.json',[variants:['':[model:'mcmax2:block/animal_burrow']]])
+            write('assets/mcmax2/models/block/animal_burrow.json',[
+                parent:'minecraft:block/block',
+                textures:[burrow:'mcmax2:block/animal_burrow',side:'minecraft:block/coarse_dirt',particle:'minecraft:block/coarse_dirt'],
+                elements:[
+                    [from:[1,0,1],to:[15,3,15],faces:[
+                        up:[texture:'#burrow'],down:[texture:'#side'],
+                        north:[texture:'#side'],south:[texture:'#side'],east:[texture:'#side'],west:[texture:'#side']
+                    ]]
+                ]
+            ])
+            write('assets/mcmax2/models/item/animal_burrow.json',[parent:'mcmax2:block/animal_burrow'])
+            write('data/mcmax2/loot_table/blocks/animal_burrow.json',[type:'minecraft:block',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:animal_burrow']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+
+            // 2. Edible wild foraging flora (11 blocks)
+            def forageBlocks = [
+                'golden_chanterelle':['Golden Chanterelle','chanterelle'],
+                'morel_mushroom':['Wild Morel','morel'],
+                'porcini_mushroom':['King Porcini','porcini'],
+                'wild_ginger':['Wild Ginger','ginger_root'],
+                'wild_leek':['Wild Leek','wild_leek'],
+                'wild_taro':['Wild Taro','taro_root'],
+                'wild_garlic':['Wild Garlic','wild_garlic'],
+                'wild_onion':['Wild Meadow Onion','wild_onion'],
+                'wild_mint':['Brook Mint','wild_mint'],
+                'fiddlehead_fern':['Fiddlehead Fern','fiddlehead'],
+                'sea_lettuce':['Sea Lettuce','sea_lettuce']
+            ]
+            forageBlocks.each { id,info ->
+                def texture="mcmax2:block/${id}"
+                lang["block.mcmax2.${id}"]=info[0]
+                write("assets/mcmax2/blockstates/${id}.json",[variants:['':[model:texture]]])
+                write("assets/mcmax2/models/block/${id}.json",[parent:'minecraft:block/cross',textures:[cross:texture]])
+                write("data/mcmax2/loot_table/blocks/${id}.json",[type:'minecraft:block',pools:[
+                    [rolls:1,entries:[[type:'minecraft:item',name:"mcmax2:${info[1]}"]],conditions:[[condition:'minecraft:survives_explosion']]]]])
+            }
+
+            // 3. Multi-stage harvestable wild berry & fruit bushes (8)
+            def bushes = [
+                'cloudberry_bush':['Cloudberry Bush','cloudberry'],
+                'bilberry_bush':['Bilberry Bush','bilberry'],
+                'prickly_pear':['Prickly Pear','prickly_pear_fruit'],
+                'wild_fig_bush':['Wild Fig Shrub','wild_fig'],
+                'wild_blackberry_bush':['Wild Blackberry Bramble','blackberry'],
+                'crowberry_bush':['Arctic Crowberry Bush','crowberry'],
+                'elderberry_bush':['Elderberry Shrub','elderberry'],
+                'cranberry_bush':['Bog Cranberry Shrub','cranberry']
+            ]
+            bushes.each { id,info ->
+                lang["block.mcmax2.${id}"]=info[0]
+                def variants = [:]
+                (0..3).each { stage ->
+                    def model = "mcmax2:block/${id}_stage${stage}"
+                    variants["age=${stage}"] = [model:model]
+                    write("assets/mcmax2/models/block/${id}_stage${stage}.json",[parent:'minecraft:block/cross',textures:[cross:model]])
+                }
+                write("assets/mcmax2/blockstates/${id}.json",[variants:variants])
+                def fruit = "mcmax2:${info[1]}"
+                write("data/mcmax2/loot_table/blocks/${id}.json",[
+                    type:'minecraft:block',
+                    pools:[
+                        [rolls:1,entries:[[type:'minecraft:item',name:fruit,functions:[[function:'minecraft:set_count',count:[min:2.0,max:3.0]]]]],
+                            conditions:[[condition:'minecraft:block_state_property',block:"mcmax2:${id}",properties:[age:'3']]]],
+                        [rolls:1,entries:[[type:'minecraft:item',name:fruit,functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]],
+                            conditions:[[condition:'minecraft:block_state_property',block:"mcmax2:${id}",properties:[age:'2']]]]
+                    ]
+                ])
+            }
+
+            // 4. Wild food items, prey feed, wild meats & cooked/crafted meals (56 items)
+            def foods = [
+                'cloudberry':'Cloudberry', 'bilberry':'Bilberry', 'prickly_pear_fruit':'Prickly Pear Fruit', 'wild_fig':'Wild Fig',
+                'blackberry':'Wild Blackberry', 'crowberry':'Arctic Crowberry', 'elderberry':'Elderberries', 'cranberry':'Bog Cranberries',
+                'chanterelle':'Golden Chanterelle', 'morel':'Wild Morel', 'porcini':'King Porcini',
+                'wild_leek':'Wild Leek', 'wild_garlic':'Wild Garlic', 'wild_onion':'Wild Onion', 'wild_mint':'Brook Mint Leaf', 'fiddlehead':'Fiddlehead Greens',
+                'ginger_root':'Wild Ginger Root', 'taro_root':'Wild Taro Root', 'sea_lettuce':'Sea Lettuce',
+                'forage_fodder':'Wild Forage Fodder', 'wild_egg':'Speckled Wild Egg', 'fried_wild_egg':'Fried Wild Egg',
+                'raw_venison':'Raw Venison', 'cooked_venison':'Cooked Venison',
+                'raw_caribou':'Raw Caribou Cut', 'cooked_caribou':'Roast Caribou',
+                'raw_boar_meat':'Raw Wild Boar', 'cooked_boar_meat':'Smoked Wild Boar',
+                'raw_pronghorn':'Raw Pronghorn', 'cooked_pronghorn':'Seared Pronghorn',
+                'raw_prime_cut':'Raw Wild Prime Cut', 'cooked_prime_cut':'Seared Wild Prime Cut',
+                'raw_fowl':'Raw Wild Fowl', 'cooked_fowl':'Roast Wild Fowl',
+                'raw_trout':'Raw River Trout', 'cooked_trout':'Cooked River Trout',
+                'raw_sturgeon':'Raw River Sturgeon', 'cooked_sturgeon':'Seared River Sturgeon',
+                'raw_tuna':'Raw Bluefin Tuna', 'cooked_tuna':'Seared Bluefin Tuna',
+                'raw_pike':'Raw Northern Pike', 'cooked_pike':'Grilled Northern Pike',
+                'raw_calamari':'Raw Abyssal Calamari', 'cooked_calamari':'Charred Calamari',
+                'salted_fish':'Salted Fish Ration', 'salted_game':'Salted Wild Jerky',
+                'roasted_chanterelle':'Roasted Chanterelle', 'roasted_morel':'Roasted Morel', 'roasted_porcini':'Roasted Porcini',
+                'sauteed_fiddleheads':'Sautéed Fiddleheads', 'roasted_taro':'Roasted Taro Root', 'dried_sea_lettuce':'Dried Sea Lettuce',
+                'herb_flatbread':'Wild Herb Flatbread', 'spiced_fig_pastry':'Spiced Fig Galette',
+                'sailors_fish_pie':"Sailor's Fish Pie", 'cranberry_glaze_fowl':'Cranberry-Glazed Fowl',
+                'elderberry_cordial':'Elderberry Cordial', 'mint_herbal_tea':'Mint & Lavender Tea',
+                'porcini_garlic_risotto':'Porcini Garlic Risotto', 'woodland_harvest_platter':'Woodland Harvest Platter',
+                'honey_berry_tart':'Honey Berry Tart', 'wild_berry_medley':'Wild Berry Medley',
+                'forager_stew':'Forager Stew', 'spiced_venison_stew':'Spiced Venison Stew',
+                'truffle_boar_roast':'Truffle Boar Roast', 'hunter_feast':'Wilderness Hunter Feast',
+                'abyssal_chowder':'Abyssal Diver Chowder',
+                'saltwater_bottle':'Bottle of Seawater', 'sea_salt':'Sea Salt',
+                'leviathan_scale':'Abyssal Leviathan Scale', 'kraken_eye':'Colossal Kraken Eye',
+                'eye_of_the_abyss':'Eye of the Abyss'
+            ]
+            foods.each { id,name ->
+                lang["item.mcmax2.${id}"]=name
+                write("assets/mcmax2/models/item/${id}.json",[parent:'minecraft:item/generated',textures:[layer0:"mcmax2:item/${id}"]])
+            }
+            lang['item.mcmax2.leviathan_fang']='Leviathan Fang'
+            write('assets/mcmax2/models/item/leviathan_fang.json',[parent:'minecraft:item/handheld',textures:[layer0:'mcmax2:item/leviathan_fang']])
+
+            // 5. Cooking (furnace, smoker, campfire), saltwater desalination, and crafting recipes
+            def cookables = [
+                ['raw_venison','cooked_venison',0.35],
+                ['raw_caribou','cooked_caribou',0.40],
+                ['raw_boar_meat','cooked_boar_meat',0.40],
+                ['raw_pronghorn','cooked_pronghorn',0.35],
+                ['raw_prime_cut','cooked_prime_cut',0.40],
+                ['raw_fowl','cooked_fowl',0.35],
+                ['raw_trout','cooked_trout',0.35],
+                ['raw_sturgeon','cooked_sturgeon',0.40],
+                ['raw_tuna','cooked_tuna',0.40],
+                ['raw_pike','cooked_pike',0.35],
+                ['raw_calamari','cooked_calamari',0.35],
+                ['saltwater_bottle','sea_salt',0.20],
+                ['wild_egg','fried_wild_egg',0.25],
+                ['chanterelle','roasted_chanterelle',0.30],
+                ['morel','roasted_morel',0.35],
+                ['porcini','roasted_porcini',0.35],
+                ['fiddlehead','sauteed_fiddleheads',0.30],
+                ['taro_root','roasted_taro',0.30],
+                ['sea_lettuce','dried_sea_lettuce',0.25]
+            ]
+            cookables.each { raw,cooked,xp ->
+                write("data/mcmax2/recipe/${cooked}.json",[
+                    type:'minecraft:smelting',category:'food',cookingtime:200,experience:xp,
+                    ingredient:[item:"mcmax2:${raw}"],result:[id:"mcmax2:${cooked}"]])
+                write("data/mcmax2/recipe/${cooked}_from_smoking.json",[
+                    type:'minecraft:smoking',category:'food',cookingtime:100,experience:xp,
+                    ingredient:[item:"mcmax2:${raw}"],result:[id:"mcmax2:${cooked}"]])
+                write("data/mcmax2/recipe/${cooked}_from_campfire_cooking.json",[
+                    type:'minecraft:campfire_cooking',category:'food',cookingtime:600,experience:xp,
+                    ingredient:[item:"mcmax2:${raw}"],result:[id:"mcmax2:${cooked}"]])
+            }
+            write('data/mcmax2/tags/item/wild_berries.json',[replace:false,values:[
+                'mcmax2:cloudberry','mcmax2:bilberry','mcmax2:prickly_pear_fruit','mcmax2:wild_fig',
+                'mcmax2:blackberry','mcmax2:crowberry','mcmax2:elderberry','mcmax2:cranberry','minecraft:sweet_berries']])
+            write('data/mcmax2/tags/item/wild_forage_greens.json',[replace:false,values:[
+                'mcmax2:wild_oats','mcmax2:little_bluestem','mcmax2:prairie_sage','mcmax2:sea_oats',
+                'mcmax2:wild_mint','mcmax2:fiddlehead','minecraft:wheat']])
+            write('data/mcmax2/tags/item/cooked_wild_game.json',[replace:false,values:[
+                'mcmax2:cooked_venison','mcmax2:cooked_caribou','mcmax2:cooked_boar_meat',
+                'mcmax2:cooked_pronghorn','mcmax2:cooked_prime_cut']])
+            write('data/mcmax2/recipe/forage_fodder.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[tag:'mcmax2:wild_forage_greens'],[tag:'mcmax2:wild_forage_greens'],[tag:'mcmax2:wild_berries']],
+                result:[id:'mcmax2:forage_fodder',count:3]])
+            write('data/mcmax2/recipe/wild_berry_medley.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:bowl'],[tag:'mcmax2:wild_berries'],[tag:'mcmax2:wild_berries']],
+                result:[id:'mcmax2:wild_berry_medley',count:1]])
+            write('data/mcmax2/recipe/honey_berry_tart.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:wheat'],[item:'minecraft:honey_bottle'],[tag:'mcmax2:wild_berries'],[tag:'mcmax2:wild_berries']],
+                result:[id:'mcmax2:honey_berry_tart',count:2]])
+            write('data/mcmax2/recipe/forager_stew.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:bowl'],[item:'mcmax2:chanterelle'],[item:'mcmax2:wild_leek'],[item:'mcmax2:ginger_root']],
+                result:[id:'mcmax2:forager_stew',count:1]])
+            write('data/mcmax2/recipe/spiced_venison_stew.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:bowl'],[item:'mcmax2:cooked_venison'],[item:'mcmax2:wild_leek'],[item:'mcmax2:chanterelle'],[item:'mcmax2:ginger_root']],
+                result:[id:'mcmax2:spiced_venison_stew',count:1]])
+            write('data/mcmax2/recipe/truffle_boar_roast.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:bowl'],[item:'mcmax2:cooked_boar_meat'],[item:'mcmax2:morel'],[item:'mcmax2:wild_garlic']],
+                result:[id:'mcmax2:truffle_boar_roast',count:1]])
+            write('data/mcmax2/recipe/hunter_feast.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:bowl'],[tag:'mcmax2:cooked_wild_game'],[item:'mcmax2:roasted_taro'],[item:'mcmax2:wild_garlic'],[item:'mcmax2:roasted_morel']],
+                result:[id:'mcmax2:hunter_feast',count:1]])
+            write('data/mcmax2/tags/item/cooked_fish.json',[replace:false,values:[
+                'mcmax2:cooked_trout','mcmax2:cooked_sturgeon','mcmax2:cooked_tuna','mcmax2:cooked_pike',
+                'mcmax2:cooked_calamari','minecraft:cooked_cod','minecraft:cooked_salmon']])
+            write('data/mcmax2/recipe/salted_fish.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[tag:'mcmax2:cooked_fish'],[item:'mcmax2:sea_salt']],
+                result:[id:'mcmax2:salted_fish',count:2]])
+            write('data/mcmax2/recipe/salted_game.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[tag:'mcmax2:cooked_wild_game'],[item:'mcmax2:sea_salt']],
+                result:[id:'mcmax2:salted_game',count:2]])
+            write('data/mcmax2/recipe/abyssal_chowder.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:bowl'],[item:'mcmax2:cooked_calamari'],[item:'mcmax2:sea_salt'],[item:'mcmax2:wild_garlic'],[item:'minecraft:kelp']],
+                result:[id:'mcmax2:abyssal_chowder',count:1]])
+            write('data/mcmax2/recipe/herb_flatbread.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:wheat'],[item:'minecraft:wheat'],[item:'mcmax2:wild_onion'],[item:'mcmax2:wild_mint']],
+                result:[id:'mcmax2:herb_flatbread',count:2]])
+            write('data/mcmax2/recipe/spiced_fig_pastry.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:wheat'],[item:'minecraft:sugar'],[item:'mcmax2:wild_fig'],[item:'mcmax2:wild_fig'],[item:'mcmax2:ginger_root']],
+                result:[id:'mcmax2:spiced_fig_pastry',count:2]])
+            write('data/mcmax2/recipe/sailors_fish_pie.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[tag:'mcmax2:cooked_fish'],[item:'minecraft:wheat'],[item:'mcmax2:wild_leek'],[item:'mcmax2:wild_onion'],[item:'mcmax2:sea_salt']],
+                result:[id:'mcmax2:sailors_fish_pie',count:2]])
+            write('data/mcmax2/recipe/cranberry_glaze_fowl.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'mcmax2:cooked_fowl'],[item:'mcmax2:cranberry'],[item:'mcmax2:cranberry'],[item:'mcmax2:wild_mint']],
+                result:[id:'mcmax2:cranberry_glaze_fowl',count:1]])
+            write('data/mcmax2/recipe/elderberry_cordial.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:glass_bottle'],[item:'mcmax2:elderberry'],[item:'mcmax2:elderberry'],[item:'minecraft:sugar']],
+                result:[id:'mcmax2:elderberry_cordial',count:1]])
+            write('data/mcmax2/recipe/mint_herbal_tea.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:glass_bottle'],[item:'mcmax2:wild_mint'],[item:'mcmax2:wild_lavender'],[item:'minecraft:sugar']],
+                result:[id:'mcmax2:mint_herbal_tea',count:1]])
+            write('data/mcmax2/recipe/porcini_garlic_risotto.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:bowl'],[item:'mcmax2:roasted_porcini'],[item:'mcmax2:wild_garlic'],[item:'mcmax2:wild_onion'],[item:'minecraft:wheat']],
+                result:[id:'mcmax2:porcini_garlic_risotto',count:1]])
+            write('data/mcmax2/recipe/woodland_harvest_platter.json',[
+                type:'minecraft:crafting_shapeless',category:'misc',
+                ingredients:[[item:'minecraft:bowl'],[tag:'mcmax2:cooked_wild_game'],[item:'mcmax2:roasted_porcini'],[item:'mcmax2:sauteed_fiddleheads'],[item:'mcmax2:cranberry']],
+                result:[id:'mcmax2:woodland_harvest_platter',count:1]])
+            write('data/mcmax2/recipe/leviathan_fang.json',[
+                type:'minecraft:crafting_shaped',category:'equipment',
+                pattern:['  S',' S ','N  '],
+                key:[S:[item:'mcmax2:leviathan_scale'],N:[item:'minecraft:netherite_ingot']],
+                result:[id:'mcmax2:leviathan_fang',count:1]])
+            write('data/mcmax2/recipe/eye_of_the_abyss.json',[
+                type:'minecraft:crafting_shaped',category:'equipment',
+                pattern:['PSP','SES','PSP'],
+                key:[P:[item:'minecraft:prismarine_crystals'],S:[item:'mcmax2:leviathan_scale'],E:[item:'mcmax2:kraken_eye']],
+                result:[id:'mcmax2:eye_of_the_abyss',count:1]])
+
+            // 6. Custom wildlife entities, abyssal bosses, spawn eggs, bucket, and entity loot tables (30 species)
+            def faunaNames = [
+                'red_deer':'Red Deer', 'mallard_duck':'Mallard Duck', 'river_otter':'River Otter',
+                'ptarmigan':'Alpine Ptarmigan', 'fennec_fox':'Fennec Fox', 'river_trout':'River Trout',
+                'cougar':'Mountain Cougar', 'grizzly_bear':'Grizzly Bear', 'snow_leopard':'Snow Leopard',
+                'marsh_crocodile':'Marsh Crocodile', 'golden_eagle':'Golden Eagle', 'bighorn_sheep':'Bighorn Sheep',
+                'jaguar':'Jungle Jaguar', 'capybara':'River Capybara', 'caribou':'Tundra Caribou',
+                'harbor_seal':'Harbor Seal', 'seagull':'Coastal Seagull', 'reef_shark':'Reef Shark',
+                'rattlesnake':'Desert Rattlesnake', 'pronghorn':'Steppe Pronghorn', 'river_beaver':'River Beaver',
+                'great_horned_owl':'Great Horned Owl', 'wild_boar':'Wild Boar',
+                'river_sturgeon':'Giant River Sturgeon', 'manta_ray':'Giant Manta Ray',
+                'abyssal_jellyfish':'Abyssal Jellyfish', 'abyssal_anglerfish':'Abyssal Anglerfish',
+                'giant_nautilus':'Giant Nautilus', 'abyssal_leviathan':'The Abyssal Leviathan',
+                'abyssal_kraken':'The Abyssal Kraken',
+                'bluefin_tuna':'Bluefin Tuna', 'emperor_angelfish':'Emperor Angelfish',
+                'northern_pike':'Northern Pike', 'orca':'Oceanic Orca',
+                'ocean_sunfish':'Ocean Sunfish', 'reef_octopus':'Reef Octopus',
+                'field_mouse':'Field Mouse', 'raccoon':'Woodland Raccoon',
+                'plains_bison':'Plains Bison', 'moose':'Bull Moose', 'red_squirrel':'Red Squirrel',
+                'blue_heron':'Great Blue Heron', 'arctic_fox':'Arctic Fox', 'wolverine':'Boreal Wolverine',
+                'roadrunner':'Desert Roadrunner', 'coyote':'Desert Coyote', 'jungle_tapir':'Jungle Tapir',
+                'toucan':'Scarlet Toucan', 'emperor_penguin':'Emperor Penguin', 'shore_crab':'Shore Crab'
+            ]
+            faunaNames.each { id,name ->
+                lang["entity.mcmax2.${id}"]=name
+                lang["item.mcmax2.${id}_spawn_egg"]="${name} Spawn Egg"
+                write("assets/mcmax2/models/item/${id}_spawn_egg.json",[parent:'minecraft:item/template_spawn_egg'])
+            }
+            lang['item.mcmax2.river_trout_bucket']='Bucket of River Trout'
+            write('assets/mcmax2/models/item/river_trout_bucket.json',[parent:'minecraft:item/generated',textures:[layer0:'mcmax2:item/river_trout_bucket']])
+            lang['item.mcmax2.bluefin_tuna_bucket']='Bucket of Bluefin Tuna'
+            write('assets/mcmax2/models/item/bluefin_tuna_bucket.json',[parent:'minecraft:item/generated',textures:[layer0:'mcmax2:item/bluefin_tuna_bucket']])
+            lang['item.mcmax2.emperor_angelfish_bucket']='Bucket of Emperor Angelfish'
+            write('assets/mcmax2/models/item/emperor_angelfish_bucket.json',[parent:'minecraft:item/generated',textures:[layer0:'mcmax2:item/emperor_angelfish_bucket']])
+
+            def smeltIfBurning = [function:'minecraft:furnace_smelt',conditions:[[condition:'minecraft:entity_properties',entity:'this',predicate:[flags:[is_on_fire:true]]]]]
+            write('data/mcmax2/loot_table/entities/red_deer.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_venison',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:0.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/mallard_duck.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_fowl',functions:[smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:feather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/ptarmigan.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_fowl',functions:[smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:feather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/river_trout.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_trout',functions:[smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:bone_meal']],conditions:[[condition:'minecraft:random_chance',chance:0.05]]]]])
+            write('data/mcmax2/loot_table/entities/river_otter.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_trout',functions:[smeltIfBurning]]],conditions:[[condition:'minecraft:random_chance',chance:0.45]]]]])
+            write('data/mcmax2/loot_table/entities/fennec_fox.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:rabbit_hide']],conditions:[[condition:'minecraft:random_chance',chance:0.5]]]]])
+            write('data/mcmax2/loot_table/entities/cougar.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_prime_cut',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/grizzly_bear.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_prime_cut',functions:[[function:'minecraft:set_count',count:[min:2.0,max:4.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]]]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_trout',functions:[smeltIfBurning]]],conditions:[[condition:'minecraft:random_chance',chance:0.4]]]]])
+            write('data/mcmax2/loot_table/entities/snow_leopard.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_prime_cut',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/marsh_crocodile.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_prime_cut',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:2.0,max:3.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/golden_eagle.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_fowl',functions:[smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:feather',functions:[[function:'minecraft:set_count',count:[min:2.0,max:4.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/bighorn_sheep.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_prime_cut',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:light_gray_wool',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/jaguar.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_prime_cut',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/capybara.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:taro_root']],conditions:[[condition:'minecraft:random_chance',chance:0.5]]]]])
+            write('data/mcmax2/loot_table/entities/caribou.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_caribou',functions:[[function:'minecraft:set_count',count:[min:2.0,max:3.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/harbor_seal.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:salmon',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/seagull.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_fowl',functions:[smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:feather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]]]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:wild_egg']],conditions:[[condition:'minecraft:random_chance',chance:0.35]]]]])
+            write('data/mcmax2/loot_table/entities/reef_shark.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_prime_cut',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:cod',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/rattlesnake.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather']],conditions:[[condition:'minecraft:random_chance',chance:0.6]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:spider_eye']],conditions:[[condition:'minecraft:random_chance',chance:0.45]]]]])
+            write('data/mcmax2/loot_table/entities/pronghorn.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_pronghorn',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/river_beaver.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:stick',functions:[[function:'minecraft:set_count',count:[min:2.0,max:4.0]]]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/great_horned_owl.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_fowl',functions:[smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:feather',functions:[[function:'minecraft:set_count',count:[min:2.0,max:4.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/wild_boar.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_boar_meat',functions:[[function:'minecraft:set_count',count:[min:2.0,max:3.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/river_sturgeon.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_sturgeon',functions:[[function:'minecraft:set_count',count:[min:2.0,max:3.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:bone_meal']],conditions:[[condition:'minecraft:random_chance',chance:0.25]]]]])
+            write('data/mcmax2/loot_table/entities/manta_ray.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:cod',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:sea_lettuce',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/abyssal_jellyfish.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:glow_ink_sac',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_calamari',functions:[smeltIfBurning]]],conditions:[[condition:'minecraft:random_chance',chance:0.5]]]]])
+            write('data/mcmax2/loot_table/entities/abyssal_anglerfish.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:prismarine_crystals',functions:[[function:'minecraft:set_count',count:[min:2.0,max:4.0]]]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:cod',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]],smeltIfBurning]]]]]])
+            write('data/mcmax2/loot_table/entities/giant_nautilus.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_calamari',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:nautilus_shell']],conditions:[[condition:'minecraft:random_chance',chance:0.45]]]]])
+            write('data/mcmax2/loot_table/entities/abyssal_leviathan.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:leviathan_scale',functions:[[function:'minecraft:set_count',count:[min:3.0,max:5.0]]]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:heart_of_the_sea']]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:prismarine_crystals',functions:[[function:'minecraft:set_count',count:[min:8.0,max:16.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/abyssal_kraken.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:kraken_eye',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_calamari',functions:[[function:'minecraft:set_count',count:[min:4.0,max:8.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:nautilus_shell',functions:[[function:'minecraft:set_count',count:[min:2.0,max:4.0]]]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:glow_ink_sac',functions:[[function:'minecraft:set_count',count:[min:4.0,max:8.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/bluefin_tuna.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_tuna',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]],smeltIfBurning]]]]]])
+            write('data/mcmax2/loot_table/entities/emperor_angelfish.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:tropical_fish']]]]])
+            write('data/mcmax2/loot_table/entities/northern_pike.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_pike',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]],smeltIfBurning]]]]]])
+            write('data/mcmax2/loot_table/entities/orca.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_tuna',functions:[[function:'minecraft:set_count',count:[min:2.0,max:4.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:salmon',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]],smeltIfBurning]]]]]])
+            write('data/mcmax2/loot_table/entities/ocean_sunfish.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:cod',functions:[[function:'minecraft:set_count',count:[min:2.0,max:4.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:bone_meal',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/reef_octopus.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_calamari',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:ink_sac',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/field_mouse.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:wheat_seeds']],conditions:[[condition:'minecraft:random_chance',chance:0.45]]]]])
+            write('data/mcmax2/loot_table/entities/raccoon.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather']],conditions:[[condition:'minecraft:random_chance',chance:0.65]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:blackberry']],conditions:[[condition:'minecraft:random_chance',chance:0.4]]]]])
+            write('data/mcmax2/loot_table/entities/plains_bison.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_prime_cut',functions:[[function:'minecraft:set_count',count:[min:2.0,max:4.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:2.0,max:3.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/moose.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_venison',functions:[[function:'minecraft:set_count',count:[min:2.0,max:4.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:2.0,max:3.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/red_squirrel.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:rabbit_hide']],conditions:[[condition:'minecraft:random_chance',chance:0.45]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:porcini']],conditions:[[condition:'minecraft:random_chance',chance:0.25]]]]])
+            write('data/mcmax2/loot_table/entities/blue_heron.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_fowl',functions:[smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:feather',functions:[[function:'minecraft:set_count',count:[min:2.0,max:3.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/arctic_fox.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:rabbit_hide',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:crowberry']],conditions:[[condition:'minecraft:random_chance',chance:0.35]]]]])
+            write('data/mcmax2/loot_table/entities/wolverine.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_prime_cut',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/roadrunner.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_fowl',functions:[smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:feather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:3.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/coyote.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:bone']],conditions:[[condition:'minecraft:random_chance',chance:0.5]]]]])
+            write('data/mcmax2/loot_table/entities/jungle_tapir.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_prime_cut',functions:[[function:'minecraft:set_count',count:[min:2.0,max:3.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:leather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/toucan.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:raw_fowl',functions:[smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:feather',functions:[[function:'minecraft:set_count',count:[min:2.0,max:3.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/emperor_penguin.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:cod',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]],smeltIfBurning]]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:feather',functions:[[function:'minecraft:set_count',count:[min:1.0,max:2.0]]]]]]]])
+            write('data/mcmax2/loot_table/entities/shore_crab.json',[type:'minecraft:entity',pools:[
+                [rolls:1,entries:[[type:'minecraft:item',name:'mcmax2:sea_lettuce']],conditions:[[condition:'minecraft:random_chance',chance:0.55]]],
+                [rolls:1,entries:[[type:'minecraft:item',name:'minecraft:kelp']],conditions:[[condition:'minecraft:random_chance',chance:0.45]]]]])
+
+            write('data/minecraft/tags/block/flowers.json',[replace:false,values:[
+                'mcmax2:woodland_bluebell','mcmax2:fireweed','mcmax2:marsh_marigold','mcmax2:tufted_saxifrage',
+                'mcmax2:prairie_sage','mcmax2:desert_marigold','mcmax2:sea_thrift','mcmax2:alpine_edelweiss',
+                'mcmax2:arctic_poppy','mcmax2:silver_lupine','mcmax2:meadowsweet','mcmax2:red_heliconia',
+                'mcmax2:cloud_orchid','mcmax2:blooming_yucca','mcmax2:foxglove',
+                'mcmax2:wild_lavender','mcmax2:alpine_gentian','mcmax2:golden_goldenrod',
+                'mcmax2:lady_slipper_orchid','mcmax2:glacier_lily']])
+            write('data/minecraft/tags/block/maintains_farmland.json',[replace:false,values:[
+                'mcmax2:wild_oats','mcmax2:wild_leek','mcmax2:wild_garlic','mcmax2:wild_onion','mcmax2:wild_mint',
+                'mcmax2:fiddlehead_fern','mcmax2:wild_ginger','mcmax2:wild_taro',
+                'mcmax2:golden_chanterelle','mcmax2:morel_mushroom','mcmax2:porcini_mushroom',
+                'mcmax2:cloudberry_bush','mcmax2:bilberry_bush','mcmax2:prickly_pear','mcmax2:wild_fig_bush',
+                'mcmax2:wild_blackberry_bush','mcmax2:crowberry_bush','mcmax2:elderberry_bush','mcmax2:cranberry_bush']])
+
+            // 7. Hydraulic Sluice Gate blockstates, non-overlapping open/closed 3D models, loot table, and crafting recipe
+            lang['block.mcmax2.sluice_gate']='Hydraulic Sluice Gate'
+            def faceSet = { String tex -> ['up','down','north','south','east','west'].collectEntries { [(it):[texture:tex]] } }
+            write('assets/mcmax2/models/block/sluice_gate_closed.json',[
+                parent:'minecraft:block/block',
+                textures:[frame:'mcmax2:block/sluice_gate_frame',gate:'mcmax2:block/sluice_gate_closed',particle:'mcmax2:block/sluice_gate_frame'],
+                elements:[
+                    [from:[0,0,0],to:[2,16,16],faces:faceSet('#frame')],
+                    [from:[14,0,0],to:[16,16,16],faces:faceSet('#frame')],
+                    [from:[2,14,0],to:[14,16,16],faces:faceSet('#frame')],
+                    [from:[2,0,0],to:[14,2,16],faces:faceSet('#frame')],
+                    [from:[2,2,2],to:[14,14,14],faces:[
+                        up:[texture:'#frame'],down:[texture:'#frame'],
+                        east:[texture:'#frame'],west:[texture:'#frame'],
+                        north:[texture:'#gate',uv:[2,2,14,14]],south:[texture:'#gate',uv:[2,2,14,14]]
+                    ]]
+                ]
+            ])
+            write('assets/mcmax2/models/block/sluice_gate_open.json',[
+                parent:'minecraft:block/block',
+                textures:[frame:'mcmax2:block/sluice_gate_frame',gate:'mcmax2:block/sluice_gate_closed',particle:'mcmax2:block/sluice_gate_frame'],
+                elements:[
+                    [from:[0,0,0],to:[2,16,16],faces:faceSet('#frame')],
+                    [from:[14,0,0],to:[16,16,16],faces:faceSet('#frame')],
+                    [from:[2,13,0],to:[14,16,16],faces:faceSet('#frame')],
+                    [from:[2,0,0],to:[14,1,16],faces:faceSet('#frame')],
+                    [from:[2,11,5],to:[14,13,11],faces:[
+                        up:[texture:'#frame'],down:[texture:'#frame'],
+                        east:[texture:'#frame'],west:[texture:'#frame'],
+                        north:[texture:'#gate',uv:[2,10,14,13]],south:[texture:'#gate',uv:[2,10,14,13]]
+                    ]]
+                ]
+            ])
+            def gateVariants = [:]
+            [north:0,east:90,south:180,west:270].each { dir,rot ->
+                gateVariants["facing=${dir},open=false"]=[model:'mcmax2:block/sluice_gate_closed',y:rot]
+                gateVariants["facing=${dir},open=true"]=[model:'mcmax2:block/sluice_gate_open',y:rot]
+            }
+            write('assets/mcmax2/blockstates/sluice_gate.json',[variants:gateVariants])
+            write('assets/mcmax2/models/item/sluice_gate.json',[parent:'mcmax2:block/sluice_gate_closed'])
+            write('data/mcmax2/loot_table/blocks/sluice_gate.json',[type:'minecraft:block',pools:[[rolls:1,
+                entries:[[type:'minecraft:item',name:'mcmax2:sluice_gate']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+            write('data/mcmax2/recipe/sluice_gate.json',[
+                type:'minecraft:crafting_shaped',category:'redstone',
+                pattern:['SIS','SRS','SIS'],
+                key:[S:[item:'minecraft:stone_bricks'],I:[item:'minecraft:iron_ingot'],R:[item:'minecraft:redstone']],
+                result:[id:'mcmax2:sluice_gate',count:2]
+            ])
+
+            // 8. Nautical Custom Shipbuilding & Ocean Navigation (Helm, Canvas Sail, Anchor, Sextant, Wayfinder Compass)
+            lang['block.mcmax2.ship_helm']="Ship's Helm"
+            lang['block.mcmax2.canvas_sail']='Canvas Sail'
+            lang['block.mcmax2.ship_anchor']='Iron Ship Anchor'
+            lang['item.mcmax2.mariners_sextant']="Mariner's Sextant"
+            lang['item.mcmax2.wayfinder_compass']='Wayfinder Compass'
+            lang['entity.mcmax2.vessel']='Sailing Vessel'
+            lang['category.mcmax2.nautical']='McMax 2 • Nautical'
+            lang['key.mcmax2.ship_dock']='Anchor / Dock Vessel'
+            lang['key.mcmax2.ship_lifeboat']='Deploy Ship Lifeboat'
+            lang['key.mcmax2.ship_furl']='Quick-Furl Sails to 0%'
+
+            // Ship's Helm: 3D oak-and-brass binnacle pedestal + spoked ship's steering wheel facing aft
+            write('assets/mcmax2/models/block/ship_helm.json',[
+                parent:'minecraft:block/block',
+                textures:[wood:'mcmax2:block/ship_helm',wheel:'mcmax2:block/ship_helm_wheel',particle:'mcmax2:block/ship_helm'],
+                elements:[
+                    // Pedestal base
+                    [from:[3,0,4],to:[13,3,12],faces:faceSet('#wood')],
+                    // Binnacle post
+                    [from:[5,3,6],to:[11,13,10],faces:faceSet('#wood')],
+                    // Wheel axle hub
+                    [from:[7,9,10],to:[9,11,13],faces:faceSet('#wood')],
+                    // Spoked ship's steering wheel plate (crisp cutout)
+                    [from:[1,2,12.25],to:[15,16,12.25],faces:[
+                        north:[uv:[0,0,16,16],texture:'#wheel'],
+                        south:[uv:[0,0,16,16],texture:'#wheel']
+                    ]]
+                ]
+            ])
+            def helmVariants = [:]
+            [north:0,east:90,south:180,west:270].each { dir,rot ->
+                helmVariants["facing=${dir}"]=[model:'mcmax2:block/ship_helm',y:rot]
+            }
+            write('assets/mcmax2/blockstates/ship_helm.json',[variants:helmVariants])
+            write('assets/mcmax2/models/item/ship_helm.json',[parent:'mcmax2:block/ship_helm'])
+            write('data/mcmax2/loot_table/blocks/ship_helm.json',[type:'minecraft:block',pools:[[rolls:1,
+                entries:[[type:'minecraft:item',name:'mcmax2:ship_helm']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+            write('data/mcmax2/recipe/ship_helm.json',[
+                type:'minecraft:crafting_shaped',category:'misc',
+                pattern:['PSP','ICI','PSP'],
+                key:[P:[tag:'minecraft:planks'],S:[item:'minecraft:stick'],I:[item:'minecraft:iron_ingot'],C:[item:'minecraft:compass']],
+                result:[id:'mcmax2:ship_helm',count:1]
+            ])
+
+            // Canvas Sail block (stitched maritime sailcloth)
+            write('assets/mcmax2/models/block/canvas_sail.json',[parent:'minecraft:block/cube_all',textures:[all:'mcmax2:block/canvas_sail']])
+            write('assets/mcmax2/blockstates/canvas_sail.json',[variants:['':[model:'mcmax2:block/canvas_sail']]])
+            write('assets/mcmax2/models/item/canvas_sail.json',[parent:'mcmax2:block/canvas_sail'])
+            write('data/mcmax2/loot_table/blocks/canvas_sail.json',[type:'minecraft:block',pools:[[rolls:1,
+                entries:[[type:'minecraft:item',name:'mcmax2:canvas_sail']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+            write('data/mcmax2/recipe/canvas_sail.json',[
+                type:'minecraft:crafting_shaped',category:'building',
+                pattern:['SWS','WTW','SWS'],
+                key:[S:[item:'minecraft:string'],W:[tag:'minecraft:wool'],T:[item:'minecraft:stick']],
+                result:[id:'mcmax2:canvas_sail',count:4]
+            ])
+
+            // Iron Ship Anchor (3D forged fluke anchor with crossbar stock & shackle ring)
+            write('assets/mcmax2/models/block/ship_anchor.json',[
+                parent:'minecraft:block/block',
+                textures:[iron:'mcmax2:block/ship_anchor',particle:'mcmax2:block/ship_anchor'],
+                elements:[
+                    // Vertical shank
+                    [from:[6.5,2,6.5],to:[9.5,14,9.5],faces:faceSet('#iron')],
+                    // Upper stock crossbar
+                    [from:[2,11,7],to:[14,13,9],faces:faceSet('#iron')],
+                    // Top shackle ring
+                    [from:[6,14,7],to:[10,16,9],faces:faceSet('#iron')],
+                    // Lower crown bar
+                    [from:[2,0,6.5],to:[14,3,9.5],faces:faceSet('#iron')],
+                    // Left & right angled fluke tips
+                    [from:[1,3,6.5],to:[4,7,9.5],faces:faceSet('#iron')],
+                    [from:[12,3,6.5],to:[15,7,9.5],faces:faceSet('#iron')]
+                ]
+            ])
+            write('assets/mcmax2/blockstates/ship_anchor.json',[variants:['':[model:'mcmax2:block/ship_anchor']]])
+            write('assets/mcmax2/models/item/ship_anchor.json',[parent:'mcmax2:block/ship_anchor'])
+            write('data/mcmax2/loot_table/blocks/ship_anchor.json',[type:'minecraft:block',pools:[[rolls:1,
+                entries:[[type:'minecraft:item',name:'mcmax2:ship_anchor']],conditions:[[condition:'minecraft:survives_explosion']]]]])
+            write('data/mcmax2/recipe/ship_anchor.json',[
+                type:'minecraft:crafting_shaped',category:'misc',
+                pattern:[' C ','III','I I'],
+                key:[C:[item:'minecraft:chain'],I:[item:'minecraft:iron_ingot']],
+                result:[id:'mcmax2:ship_anchor',count:1]
+            ])
+
+            // Mariner's Sextant & Wayfinder Compass item models and crafting recipes
+            write('assets/mcmax2/models/item/mariners_sextant.json',[parent:'minecraft:item/generated',textures:[layer0:'mcmax2:item/mariners_sextant']])
+            write('data/mcmax2/recipe/mariners_sextant.json',[
+                type:'minecraft:crafting_shaped',category:'equipment',
+                pattern:[' G ','GPG','GGG'],
+                key:[G:[item:'minecraft:gold_ingot'],P:[item:'minecraft:glass_pane']],
+                result:[id:'mcmax2:mariners_sextant',count:1]
+            ])
+            write('assets/mcmax2/models/item/wayfinder_compass.json',[parent:'minecraft:item/generated',textures:[layer0:'mcmax2:item/wayfinder_compass']])
+            write('data/mcmax2/recipe/wayfinder_compass.json',[
+                type:'minecraft:crafting_shaped',category:'equipment',
+                pattern:[' G ','GCG',' L '],
+                key:[G:[item:'minecraft:gold_ingot'],C:[item:'minecraft:compass'],L:[item:'minecraft:lapis_lazuli']],
+                result:[id:'mcmax2:wayfinder_compass',count:1]
+            ])
+            def stones=[
+                river_pebbles:['River Pebbles','andesite','gravel',[[1,0,4,6,2,8],[9,0,8,14,2,12],[6,0,11,9,1,14]]],
+                scree_chips:['Scree Chips','tuff','stone',[[2,0,3,9,2,6],[8,0,9,14,1,12],[3,0,10,5,2,14]]]]
+            stones.each { id,art ->
+                lang["block.mcmax2.${id}"]=art[0]
+                def model="mcmax2:block/${id}"
+                def elements=art[3].withIndex().collect { box, index ->
+                    [from:box.take(3),to:box.drop(3),faces:['up','down','east','west','north','south']
+                        .collectEntries { [(it):[texture:index==1?'#accent':'#stone']] }]
+                }
+                write("assets/mcmax2/models/block/${id}.json",[parent:'minecraft:block/block',textures:[
+                    stone:"minecraft:block/${art[1]}",accent:"minecraft:block/${art[2]}",particle:"minecraft:block/${art[1]}"],elements:elements])
+                write("assets/mcmax2/blockstates/${id}.json",[variants:['':(0..3).collect { [model:model,y:it*90] }]])
+                write("assets/mcmax2/models/item/${id}.json",[parent:model])
+                write("data/mcmax2/loot_table/blocks/${id}.json",[type:'minecraft:block',pools:[[rolls:1,
+                    entries:[[type:'minecraft:item',name:"mcmax2:${id}"]],conditions:[[condition:'minecraft:survives_explosion']]]]])
+            }
+            def rockFeature=read('data/minecraft/worldgen/configured_feature/forest_rock.json')
+            rockFeature.config.state.Name='mcmax2:fieldstone'
+            def rockPlacement=read('data/minecraft/worldgen/placed_feature/forest_rock.json')
+            rockPlacement.feature='mcmax2:forest_fieldstone'
+            write('data/mcmax2/worldgen/configured_feature/forest_fieldstone.json',rockFeature)
+            write('data/mcmax2/worldgen/placed_feature/forest_fieldstone.json',rockPlacement)
+            def customFauna = faunaNames.keySet()
+            rows.each { row ->
+                def (id, province, base, motif, top, soil, rock, grass, foliage, water, density) = row as List
+                assert row.size() == 14 && id ==~ /[a-z0-9_]+/
+                def biome = read("data/minecraft/worldgen/biome/${base}.json")
+                // Custom 3D cave carving in Caverns.java replaces vanilla surface-breaching caves & ravines cleanly.
+                biome.carvers = [air:[]]
+                biome.features.each { step ->
+                    step.replaceAll { feature -> feature=='minecraft:forest_rock'?'mcmax2:forest_fieldstone':feature }
+                }
+                biome.effects.grass_color = Integer.parseInt(grass, 16)
+                biome.effects.foliage_color = Integer.parseInt(foliage, 16)
+                biome.effects.water_color = Integer.parseInt(water, 16)
+                biome.effects.water_fog_color = (Integer.parseInt(water, 16) >> 2) & 0x3f3f3f
+                biome.effects.remove('grass_color_modifier')
+                // Hand-tuned atmospheric sky, horizon fog, and subtle ambient particle cues per biome province.
+                def atmos = [
+                    arid:[sky:0x669ce8,fog:0xe3caa8],
+                    steppe:[sky:0x72a6ea,fog:0xddd0b8],
+                    jungle:[sky:0x76b2e0,fog:0xb8d4c8],
+                    marsh:[sky:0x7ea2b8,fog:0xaec2b6],
+                    boreal:[sky:0x739fd4,fog:0xbcd0d8],
+                    coldwood:[sky:0x7ba4d6,fog:0xc2d6e4],
+                    ice:[sky:0x82b2e8,fog:0xd4e6f4],
+                    tundra:[sky:0x84a8d2,fog:0xc6d5e0],
+                    alpine:[sky:0x689ee6,fog:0xc8dcf0],
+                    upland:[sky:0x76a8e2,fog:0xc4d6e4],
+                    warmcoast:[sky:0x66b2f0,fog:0xcce6ec],
+                    warmsea:[sky:0x62b0f0,fog:0xc6e4ec],
+                    coldcoast:[sky:0x7aa4cc,fog:0xbed0dc],
+                    polarsea:[sky:0x82a8d2,fog:0xc8dce8],
+                    deepsea:[sky:0x5482b4,fog:0x8aa8c2],
+                    abyss:[sky:0x2e4e74,fog:0x4b6a88],
+                    volcano:[sky:0x6a6e76,fog:0x8c857e]
+                ][province]
+                if (id in ['aspen_parkland','copper_beech_hollows','amber_tamarack_fens','frost_larch_valley']) {
+                    atmos = [sky:0x78a9e2,fog:0xd8ccb4]
+                } else if (id in ['poppy_fields','oatgrass_lea','chalk_downs']) {
+                    atmos = [sky:0x78aff0,fog:0xd2e2f0]
+                } else if (id == 'cypress_blackwater') {
+                    atmos = [sky:0x7296a6,fog:0x9cb4a6]
+                } else if (id == 'cloud_forest') {
+                    atmos = [sky:0x88b4cc,fog:0xc2dad4]
+                } else if (id == 'giant_redwood_groves') {
+                    atmos = [sky:0x76a8be,fog:0xb4cfc4]
+                } else if (id == 'geothermal_geyser_basin') {
+                    atmos = [sky:0x7eb2da,fog:0xd4dedc]
+                } else if (id == 'mediterranean_maquis') {
+                    atmos = [sky:0x62a8f2,fog:0xe0d8c0]
+                } else if (id == 'baobab_thornveld') {
+                    atmos = [sky:0x6ea2e8,fog:0xe4cfa8]
+                } else if (id == 'oasis_palm_wadi') {
+                    atmos = [sky:0x62a6ee,fog:0xe4d4b4]
+                } else if (id == 'tidal_estuary_flats') {
+                    atmos = [sky:0x7aa8cc,fog:0xc2d4d8]
+                } else if (id == 'volcanic_caldera') {
+                    atmos = [sky:0x5a5658,fog:0x786962]
+                }
+                if (atmos != null) {
+                    biome.effects.sky_color = atmos.sky
+                    biome.effects.fog_color = atmos.fog
+                }
+                if (province == 'volcano') {
+                    biome.effects.particle = [options:[type:'minecraft:ash'],probability:(id=='volcanic_caldera'?0.020:0.010)]
+                } else if (id in ['cloud_forest','kapok_lowlands','fernwood_ravines','bluebell_oakwood','giant_redwood_groves']) {
+                    biome.effects.particle = [options:[type:'minecraft:spore_blossom_air'],probability:0.004]
+                } else if (id in ['blue_ice_cirque','striated_glacier','knife_edge_aretes','geothermal_geyser_basin']) {
+                    biome.effects.particle = [options:[type:'minecraft:white_ash'],probability:(id=='geothermal_geyser_basin'?0.010:0.006)]
+                } else if (province == 'abyss') {
+                    biome.effects.particle = [options:[type:'minecraft:ash'],probability:0.012]
+                }
+                if (province == 'grass') {
+                    biome.features[9].removeAll { it.contains('trees_') || it.contains('flower_') || it.contains('patch_tall_grass') }
+                }
+                if(id=='alpine_treeline') biome.features[9].removeAll {
+                    it=='minecraft:flower_meadow' || it=='minecraft:patch_tall_grass_2'
+                }
+                // These sites use the authored stands, open fen, or treeless alpine floor.
+                if (province=='transition' || id in ['aspen_parkland','copper_beech_hollows','black_spruce_bog','amber_tamarack_fens',
+                           'lichen_pine_barrens','wildflower_cirques','cotton_grass_mires','reindeer_lichen_tundra',
+                           'frost_heave_terraces','krummholz_ridge','giant_redwood_groves','geothermal_geyser_basin',
+                           'mediterranean_maquis','baobab_thornveld','oasis_palm_wadi']) {
+                    biome.features[9].removeAll { it.contains(':trees_') || it=='minecraft:dark_forest_vegetation' }
+                }
+                biome.features[9].add(0,"mcmax2:${id}")
+                def habitat=habitats[id]
+                assert habitat.size()==5 && !habitat[4].isBlank()
+                lang["field_note.mcmax2.${id}"]=habitat[4]
+                if(province in ['marsh','boreal','coldwood','jungle'] || id in ['sedge_carr','fireweed_glades']) {
+                    biome.spawners.creature.findAll { it.type in ['minecraft:cow','minecraft:sheep','minecraft:pig','minecraft:chicken'] }.each {
+                        it.weight=Math.max(1,(it.weight as int).intdiv(3))
+                        it.maxCount=Math.min(3,it.maxCount as int)
+                        it.minCount=Math.min(it.minCount as int,it.maxCount as int)
+                    }
+                }
+                if(habitat[3]!='-') habitat[3].split(',').each { spec ->
+                    def (species,weight,min,max)=spec.split(':') as List
+                    def pool=species in ['cod','salmon','tropical_fish','pufferfish','river_trout','river_sturgeon','abyssal_jellyfish','bluefin_tuna','emperor_angelfish','northern_pike']?'water_ambient':
+                        species in ['squid','glow_squid','dolphin','reef_shark','manta_ray','abyssal_anglerfish','giant_nautilus','abyssal_leviathan','abyssal_kraken','orca','ocean_sunfish','reef_octopus']?'water_creature':'creature'
+                    def type=(species in customFauna ? "mcmax2:${species}" : "minecraft:${species}").toString()
+                    biome.spawners[pool].removeAll { it.type==type }
+                    biome.spawners[pool].add([type:type,weight:weight as int,minCount:min as int,maxCount:max as int])
+                }
+                def colony="habitat_${id}"
+                biome.features[9].add("mcmax2:${colony}")
+                def palette=habitat[2].split(',').collect { [Name:it.contains(':')?it:"minecraft:${it}"] }
+                write("data/mcmax2/worldgen/configured_feature/${colony}.json",[type:'mcmax2:habitat_patch',config:[palette:palette]])
+                write("data/mcmax2/worldgen/placed_feature/${colony}.json",[feature:"mcmax2:${colony}",placement:[
+                    [type:'minecraft:count',count:habitat[1] as int],[type:'minecraft:in_square'],
+                    [type:'minecraft:heightmap',heightmap:'WORLD_SURFACE_WG'],[type:'minecraft:biome']]])
+                write("data/mcmax2/worldgen/biome/${id}.json", biome)
+                write("data/mcmax2/worldgen/placed_feature/${id}.json", [feature:'mcmax2:landscape_detail',
+                    placement:[[type:'minecraft:count',count:density as int],[type:'minecraft:in_square'],
+                               [type:'minecraft:heightmap',heightmap:'WORLD_SURFACE_WG'],[type:'minecraft:biome']]])
+                lang["biome.mcmax2.${id}"] = id.split('_').collect { it.capitalize() }.join(' ')
+            }
+            def caveBases=[calcite_galleries:'dripstone_caves',fern_grottoes:'lush_caves',basalt_organ_halls:'dripstone_caves',glacier_blueways:'frozen_peaks']
+            def caveAtmosphere=[
+                calcite_galleries:[water:0x3f9db8,fog:0x1b2730],
+                fern_grottoes:[water:0x38a382,fog:0x1a2e26],
+                basalt_organ_halls:[water:0x4a3530,fog:0x241715],
+                glacier_blueways:[water:0x2b7cb3,fog:0x9cc8e8]
+            ]
+            caveBases.each { id, base ->
+                def biome=read("data/minecraft/worldgen/biome/${base}.json")
+                biome.carvers=[air:[]]
+                biome.effects.water_color=caveAtmosphere[id].water
+                biome.effects.water_fog_color=(caveAtmosphere[id].water >> 2) & 0x3f3f3f
+                biome.effects.fog_color=caveAtmosphere[id].fog
+                if(id=='glacier_blueways') {
+                    biome.features[9].removeAll { it.contains('trees_') || it.contains('flower_') || it.contains('grass') }
+                }
+                write("data/mcmax2/worldgen/biome/${id}.json",biome)
+                lang["biome.mcmax2.${id}"]=id.split('_').collect { it.capitalize() }.join(' ')
+            }
+            jar.entries().findAll { it.name.startsWith('data/minecraft/tags/worldgen/biome/') && it.name.endsWith('.json') }.each { entry ->
+                def original = read(entry.name).values
+                def members = rows.findAll { original.contains("minecraft:${it[2]}".toString()) }.collect { "mcmax2:${it[0]}" }
+                members.addAll(caveBases.findAll { id,base -> original.contains("minecraft:${base}".toString()) }.keySet().collect { "mcmax2:${it}" })
+                if (members) write(entry.name, [replace:false, values:members])
+            }
+            write('data/mcmax2/tags/worldgen/biome/open_plains.json',
+                [replace:false, values:rows.findAll { it[1]=='grass' }.collect { "mcmax2:${it[0]}" }])
+            write('data/mcmax2/tags/worldgen/biome/saltwater_biomes.json',
+                [replace:false, values:rows.findAll { it[1] in ['sea','warmsea','polarsea','deepsea','abyss'] }.collect { "mcmax2:${it[0]}" }])
+            write('data/mcmax2/tags/worldgen/biome/abyssal_biomes.json',
+                [replace:false, values:rows.findAll { it[1]=='abyss' }.collect { "mcmax2:${it[0]}" }])
+            write('data/mcmax2/tags/worldgen/biome/volcanic_biomes.json',
+                [replace:false, values:rows.findAll { it[1]=='volcano' }.collect { "mcmax2:${it[0]}" }])
+            // Vanilla ecological tags: lets Bees pollinate McMax wildflowers & wild berry bushes,
+            // lets vanilla Foxes forage McMax berries, and lets trees grow cleanly through wild flora!
+            def beeFlowers = [
+                'mcmax2:heather','mcmax2:woodland_bluebell','mcmax2:marsh_marigold','mcmax2:fireweed',
+                'mcmax2:tufted_saxifrage','mcmax2:prairie_sage','mcmax2:desert_marigold','mcmax2:sea_thrift',
+                'mcmax2:alpine_edelweiss','mcmax2:arctic_poppy','mcmax2:silver_lupine','mcmax2:meadowsweet',
+                'mcmax2:red_heliconia','mcmax2:cloud_orchid','mcmax2:blooming_yucca','mcmax2:foxglove',
+                'mcmax2:wild_lavender','mcmax2:alpine_gentian','mcmax2:golden_goldenrod',
+                'mcmax2:lady_slipper_orchid','mcmax2:glacier_lily'
+            ]
+            def berryBushIds = bushes.keySet().collect { "mcmax2:${it}" }
+            def allGroundPlants = (ornamentalPlants.keySet() + forageBlocks.keySet()).findAll { it != 'sea_lettuce' }.collect { "mcmax2:${it}" }
+            write('data/minecraft/tags/block/small_flowers.json', [replace:false, values:beeFlowers])
+            write('data/minecraft/tags/item/small_flowers.json', [replace:false, values:beeFlowers])
+            write('data/minecraft/tags/block/bee_growables.json', [replace:false, values:berryBushIds])
+            write('data/minecraft/tags/block/replaceable_by_trees.json', [replace:false, values:allGroundPlants])
+            write('data/minecraft/tags/item/fox_food.json', [replace:false, values:[
+                'mcmax2:cloudberry','mcmax2:bilberry','mcmax2:blackberry','mcmax2:crowberry',
+                'mcmax2:elderberry','mcmax2:cranberry','mcmax2:wild_fig','mcmax2:prickly_pear_fruit'
+            ]])
+            write('assets/mcmax2/lang/en_us.json', lang)
+        }
+    }
+}
+sourceSets.main.resources.srcDir(generated)
+processResources.dependsOn 'generateBiomes'
+tasks.matching { it.name == 'sourcesJar' }.configureEach { dependsOn 'generateBiomes' }
+
+def skyResources = layout.buildDirectory.dir('generated/sky')
+def atlas = skyResources.map { it.file('assets/mcmax2/textures/environment/cloud_volumes.png') }
+tasks.register('generateCloudAtlas', Exec) {
+    inputs.file 'tools/CloudAtlas.java'
+    outputs.file atlas
+    executable javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }.get().executablePath.asFile
+    args file('tools/CloudAtlas.java').absolutePath, atlas.get().asFile.absolutePath
+}
+sourceSets.main.resources.srcDir(skyResources)
+processResources.dependsOn 'generateCloudAtlas'

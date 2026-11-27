@@ -1,0 +1,15 @@
+[common.multiThreading]
+numberOfThreads = 3
+
+[common.worldGenerator]
+distantGeneratorMode = "INTERNAL_SERVER"
+
+[client.advanced.graphics]
+overrideVanillaGraphicsSettings = false
+
+[client.advanced.graphics.quality]
+lodChunkRenderDistanceRadius = 256
+
+[client.advanced.graphics.culling]
+# Keep existing LOD terrain behind rebuilding near chunks during arrivals.
+overdrawPrevention = "0.25"

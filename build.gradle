@@ -1,0 +1,236 @@
+plugins { id 'fabric-loom' version '1.13.6' }
+
+allprojects {
+    apply plugin: 'fabric-loom'
+    group = 'dev.mcmax'
+    version = rootProject.mod_version
+    repositories { mavenCentral() }
+    dependencies {
+        minecraft 'com.mojang:minecraft:1.21.1'
+        mappings 'net.fabricmc:yarn:1.21.1+build.3:v2'
+        modImplementation 'net.fabricmc:fabric-loader:0.19.3'
+        modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.12+1.21.1'
+    }
+    java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+    tasks.withType(JavaCompile).configureEach { options.release = 21 }
+    processResources {
+        inputs.property 'version', project.version
+        filesMatching('fabric.mod.json') { expand(version: project.version) }
+    }
+}
+
+base.archivesName = 'mcmax2'
+project(':watershed') { base.archivesName = 'mcmax-watershed' }
+def terrain = fileTree('libs') { include 'terrain-diffusion-mc-2.2.0-*+1.21.1.jar' }
+def nativeDir = layout.buildDirectory.dir('terrain-native')
+def nativeRuntime = tasks.register('extractTerrainRuntime', Sync) {
+    from({ terrain.collect { zipTree(it) } }) {
+        include 'META-INF/jars/*onnx*.jar'
+        eachFile { path = name }
+        includeEmptyDirs = false
+    }
+    into nativeDir
+}
+dependencies {
+    implementation project(path: ':watershed', configuration: 'namedElements')
+    // Use one official platform build. The native models are managed by Terrain Diffusion.
+    modImplementation terrain
+    runtimeOnly files(nativeDir.map { it.asFileTree.matching { include '*.jar' } }).builtBy(nativeRuntime)
+    compileOnly fileTree('libs') { include 'DistantHorizons-3.0.3-b-1.21.1*.jar' }
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.2'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+loom {
+    mods {
+        mcmax2 { sourceSet sourceSets.main }
+        mcmax_watershed { sourceSet project(':watershed').sourceSets.main }
+    }
+}
+tasks.register('collectMods', Sync) {
+    from tasks.named('remapJar')
+    from project(':watershed').tasks.named('remapJar')
+    into layout.buildDirectory.dir('mods')
+}
+tasks.named('build') { dependsOn 'collectMods' }
+tasks.register('playablePack', Zip) {
+    archiveFileName = "McMax-2-${project.version}-windows.mrpack"
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from('pack') { include 'modrinth.index.json', 'overrides/**' }
+    from(tasks.named('collectMods')) { into 'overrides/mods' }
+}
+tasks.named('build') { dependsOn 'playablePack' }
+apply from: 'worldgen.gradle'
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed','failed'; showStandardStreams = true }
+}
+
+if (providers.gradleProperty('playtest').isPresent()) {
+    sourceSets {
+        playtest {
+            compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+            runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+        }
+    }
+    if (providers.gradleProperty('withDH').isPresent()) {
+        dependencies { modLocalRuntime fileTree('libs') { include 'DistantHorizons-3.0.3-b-1.21.1*.jar' } }
+    }
+    loom {
+        mods { mcmax_checks { sourceSet sourceSets.playtest } }
+        runs {
+            smoke {
+                client()
+                source sourceSets.playtest
+                runDir '.playtest'
+                vmArgs '-Xmx10G','-XX:+UseZGC','-XX:+ZGenerational','-Dmcmax.smoke=true'
+                programArgs '--width','1920','--height','1080'
+            }
+        }
+    }
+    def checkJar = tasks.register('playtestJar', Jar) {
+        from sourceSets.playtest.output
+        archiveFileName.set('mcmax-checks-named.jar')
+        destinationDirectory.set(layout.buildDirectory.dir('playtest'))
+    }
+    def releaseChecks = tasks.register('remapPlaytest', net.fabricmc.loom.task.RemapJarTask) {
+        inputFile.set(checkJar.flatMap { it.archiveFile })
+        classpath.from(sourceSets.playtest.compileClasspath)
+        archiveFileName.set('mcmax-checks.jar')
+        destinationDirectory.set(layout.buildDirectory.dir('playtest'))
+        addNestedDependencies.set(false)
+    }
+    def releaseApi = configurations.detachedConfiguration(dependencies.create('net.fabricmc.fabric-api:fabric-api:0.116.12+1.21.1'))
+    releaseApi.transitive = false
+    def irisJar = 'iris-fabric-1.8.8+mc1.21.1.jar'
+    dependencies.add('playtestCompileOnly', files("libs/${irisJar}"))
+    def installLandscapePack = { File directory ->
+        def dh = new File(directory,'config/DistantHorizons.toml')
+        def lodMarker = new File(directory,'.mcmax-lod-041')
+        if(!lodMarker.exists()) {
+            dh.parentFile.mkdirs()
+            if(!dh.exists()) dh.bytes=file('pack/overrides/config/DistantHorizons.toml').bytes
+            else if(dh.text.contains('overdrawPrevention = "-1.0"'))
+                dh.text=dh.text.replace('overdrawPrevention = "-1.0"','overdrawPrevention = "0.25"')
+            lodMarker.createNewFile()
+        }
+        def sodium = new File(directory,'config/sodium-options.json')
+        def nearMarker = new File(directory,'.mcmax-near-terrain-041')
+        if(!nearMarker.exists()) {
+            def settings = sodium.exists() ? new groovy.json.JsonSlurper().parse(sodium) : [:]
+            if(!settings.performance) settings.performance=[:]
+            settings.performance.always_defer_chunk_updates_v2=false
+            sodium.parentFile.mkdirs()
+            sodium.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(settings)), 'UTF-8')
+            nearMarker.createNewFile()
+        }
+        copy {
+            from 'pack/overrides/shaderpacks/McMax-Watershed-Light.zip'
+            into new File(directory, 'shaderpacks')
+        }
+        def lightMarker = new File(directory, '.mcmax-watershed-light-installed')
+        if (!lightMarker.exists()) {
+            def settings = new File(directory, 'config/iris.properties')
+            settings.parentFile.mkdirs()
+            def iris = new Properties()
+            if (settings.exists()) settings.withInputStream { iris.load(it) }
+            file('pack/overrides/config/iris.properties').withInputStream { iris.load(it) }
+            settings.withOutputStream { iris.store(it, 'Iris shader settings') }
+            lightMarker.createNewFile()
+        }
+        def name = 'McMax-Watershed-32.zip'
+        copy {
+            from file("pack/overrides/resourcepacks/${name}")
+            into new File(directory, 'resourcepacks')
+        }
+        def marker = new File(directory, '.mcmax-watershed32-installed')
+        if (!marker.exists()) {
+            def options = new File(directory, 'options.txt')
+            def lines = options.exists() ? options.readLines('UTF-8') : []
+            def current = lines.find { it.startsWith('resourcePacks:') }
+            def enabled = current ? new groovy.json.JsonSlurper().parseText(current.substring('resourcePacks:'.length())) : ['vanilla','fabric']
+            if (!enabled.contains("file/${name}".toString())) enabled.add("file/${name}".toString())
+            lines.removeAll { it.startsWith('resourcePacks:') }
+            lines.add('resourcePacks:'+groovy.json.JsonOutput.toJson(enabled))
+            options.setText(lines.join(System.lineSeparator())+System.lineSeparator(),'UTF-8')
+            marker.createNewFile()
+        }
+    }
+    def installLocalPacks = tasks.register('installLocalPacks') {
+        doLast { installLandscapePack(file('.playtest')) }
+    }
+    def stageLauncherMods = tasks.register('stageLauncherMods', Sync) {
+        dependsOn tasks.named('remapJar'), project(':watershed').tasks.named('remapJar')
+        from tasks.named('remapJar'), project(':watershed').tasks.named('remapJar')
+        into file('.playtest/launcher-mods')
+    }
+    tasks.register('playMcMax', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+        doNotTrackState('Every launcher invocation must start a Minecraft client.')
+        dependsOn installLocalPacks, stageLauncherMods
+        runDir = file('.playtest')
+        mods.setFrom(fileTree('.playtest/launcher-mods') { include '*.jar' }, terrain, releaseApi)
+        mods.from(fileTree('libs') { include 'DistantHorizons-*.jar','sodium-*.jar','lithium-*.jar','ferritecore-*.jar','c2me-fabric-*.jar',irisJar })
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+        def maxRamGb = providers.gradleProperty('mcmaxRam').getOrElse('10')
+        def playerUser = providers.gradleProperty('mcmaxUser').getOrElse('McMaxPlayer')
+        def winWidth = providers.gradleProperty('mcmaxWidth').getOrElse('1920')
+        def winHeight = providers.gradleProperty('mcmaxHeight').getOrElse('1080')
+        jvmArgs.addAll("-Xmx${maxRamGb}G",'-XX:+UseZGC','-XX:+ZGenerational')
+        programArgs.addAll('--version','1.21.1','--accessToken','0','--username',playerUser,'--width',winWidth,'--height',winHeight)
+        if (providers.gradleProperty('mcmaxFullscreen').getOrElse('false').toBoolean()) {
+            programArgs.add('--fullscreen')
+        }
+        doFirst {
+            def directory=file('.playtest')
+            def marker=new File(directory,'.mcmax-view-0.2')
+            if (!marker.exists()) {
+                def dh=new File(directory,'config/DistantHorizons.toml')
+                dh.parentFile.mkdirs()
+                if(dh.exists() && dh.text.contains('lodChunkRenderDistanceRadius')) {
+                    dh.text=dh.text.replaceFirst(/(?m)^(\s*lodChunkRenderDistanceRadius\s*=\s*)\d+/, '$1'+'256')
+                } else if(!dh.exists()) dh.bytes=file('pack/overrides/config/DistantHorizons.toml').bytes
+                def options=new File(directory,'options.txt')
+                def lines=options.exists()?options.readLines('UTF-8'):[]
+                lines.removeAll { it.startsWith('renderDistance:') || it.startsWith('simulationDistance:') }
+                options.setText((lines+['renderDistance:12','simulationDistance:6']).join(System.lineSeparator())+System.lineSeparator(),'UTF-8')
+                marker.createNewFile()
+            }
+        }
+    }
+    def releaseSmoke = tasks.register('releaseSmoke', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+        doFirst { installLandscapePack(file(providers.gradleProperty('playDir').getOrElse('.playtest'))) }
+        runDir = file(providers.gradleProperty('playDir').getOrElse('.playtest'))
+        mods.from(fileTree("libs") { include "sodium-*.jar", "lithium-*.jar", "ferritecore-*.jar", "c2me-fabric-*.jar", irisJar })
+        mods.from(tasks.named('remapJar'), project(':watershed').tasks.named('remapJar'), releaseChecks, terrain, releaseApi)
+        if (providers.gradleProperty('withDH').isPresent()) {
+            mods.from(fileTree('libs') { include 'DistantHorizons-3.0.3-b-1.21.1*.jar' })
+        }
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+        jvmArgs.addAll('-Xmx10G','-XX:+UseZGC','-XX:+ZGenerational','-Dmcmax.smoke=true')
+        if(providers.gradleProperty('vista').isPresent()) jvmArgs.add('-Dmcmax.vista=true')
+        if(providers.gradleProperty('atlasCheck').isPresent()) jvmArgs.add('-Dmcmax.atlasCheck=true')
+        if(providers.gradleProperty('ecologyCheck').isPresent()) jvmArgs.add('-Dmcmax.ecologyCheck=true')
+        if(providers.gradleProperty('materialsCheck').isPresent()) jvmArgs.add('-Dmcmax.materialsCheck=true')
+        if(providers.gradleProperty('reliefCheck').isPresent()) jvmArgs.add('-Dmcmax.reliefCheck=true')
+        if(providers.gradleProperty('shaderCheck').isPresent()) jvmArgs.add('-Dmcmax.shaderCheck=true')
+        if(providers.gradleProperty('plainsCheck').isPresent()) jvmArgs.add('-Dmcmax.plainsCheck=true')
+        if(providers.gradleProperty('caveCheck').isPresent()) jvmArgs.add('-Dmcmax.caveCheck=true')
+        if(providers.gradleProperty('caveDepthCheck').isPresent()) jvmArgs.add('-Dmcmax.caveDepthCheck=true')
+        if(providers.gradleProperty('hydrologyCheck').isPresent()) jvmArgs.add('-Dmcmax.hydrologyCheck=true')
+        if(providers.gradleProperty('lakeCheck').isPresent()) jvmArgs.add('-Dmcmax.lakeCheck=true')
+        if(providers.gradleProperty('buildWaterDemo').isPresent()) jvmArgs.add('-Dmcmax.buildWaterDemo=true')
+        ['surveySeed','surveyBatch','surveyProbes','surveyRevisit','surveyRouteOnly'].each { option ->
+            if(providers.gradleProperty(option).isPresent()) jvmArgs.add("-Dmcmax.${option}="+providers.gradleProperty(option).get())
+        }
+        programArgs.addAll('--version','1.21.1','--accessToken','0','--username','McMaxCheck','--width','1920','--height','1080')
+    }
+    if (providers.gradleProperty('withDH').isPresent()) {
+        def smokeProfile = tasks.register('prepareSmokeHorizon', Copy) {
+            from 'pack/overrides/config/DistantHorizons.toml'
+            into file(providers.gradleProperty('playDir').getOrElse('.playtest')+'/config')
+        }
+        tasks.named('runSmoke') { dependsOn smokeProfile }
+        releaseSmoke.configure { dependsOn smokeProfile }
+    }
+}

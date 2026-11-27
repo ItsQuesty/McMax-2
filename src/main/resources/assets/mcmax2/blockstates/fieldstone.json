@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "mcmax2:block/fieldstone",
+        "y": 0
+      },
+      {
+        "model": "mcmax2:block/fieldstone",
+        "y": 90
+      },
+      {
+        "model": "mcmax2:block/fieldstone",
+        "y": 180
+      },
+      {
+        "model": "mcmax2:block/fieldstone",
+        "y": 270
+      }
+    ]
+  }
+}
