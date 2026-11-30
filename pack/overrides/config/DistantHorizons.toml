@@ -1,5 +1,5 @@
 [common.multiThreading]
-numberOfThreads = 3
+numberOfThreads = 4
 
 [common.worldGenerator]
 distantGeneratorMode = "INTERNAL_SERVER"

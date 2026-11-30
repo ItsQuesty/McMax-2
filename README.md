@@ -1,12 +1,12 @@
-# McMax 2 · Continental Wilderness (`v0.7.0-alpha.1`)
+# McMax 2 · Continental Wilderness (`v0.7.0-alpha.2`)
 
 McMax 2 builds a Minecraft Java 1.21.1 Overworld on Terrain Diffusion with **80+ custom biomes**, **50 custom wildlife species** and **2 abyssal bosses**, **42+ native plants & wild foods**, **custom player-built sailing ships**, **next-gen volumetric weather & tornadoes**, **unified farming hydrology**, and **McMax Watershed** (finite water, rivers, lakes, glaciers, salinity, dams, aqueducts, and hydraulic sluice gates).
 
 ## Quick Launch (Alpha)
 
 - **Windows Desktop Launcher**: Double-click **McMax 2** on your Desktop (or press Windows Key → type **McMax 2**) to open `McMax2Launcher.exe` from `C:\Games\McMax2` — configure username, RAM, resolution, Iris shader profile, and Distant Horizons LOD distance in one click.
-- **Modrinth / Prism Export**: Import `build/distributions/McMax-2-0.7.0-alpha.1-windows.mrpack` in Prism Launcher or Modrinth App (Java 21, 10 GiB RAM, `-XX:+UseZGC -XX:+ZGenerational`).
-- See [CHANGELOG.md](CHANGELOG.md) for full `v0.7.0-alpha.1` notes.
+- **Modrinth / Prism Export**: Import `build/distributions/McMax-2-0.7.0-alpha.2-windows.mrpack` in Prism Launcher or Modrinth App (Java 21, 10 GiB RAM, `-XX:+UseZGC -XX:+ZGenerational`).
+- See [CHANGELOG.md](CHANGELOG.md) for full `v0.7.0-alpha.2` notes.
 
 ## Working with Water (McMax Watershed)
 

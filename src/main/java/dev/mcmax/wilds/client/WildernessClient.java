@@ -116,18 +116,16 @@ public final class WildernessClient implements ClientModInitializer {
         var random = w.random;
         var weather = a.weather();
 
-        // 1. Primary precipitation / atmospheric particles
+        // 1. Ambient atmospheric particles (3D rain, snow, hail, haboob & ash curtains are handled by WeatherEffectsRenderer!)
         ParticleEffect primary = switch (weather) {
             case HAIL, SLEET -> ParticleTypes.ITEM_SNOWBALL;
-            case FREEZING_RAIN -> ParticleTypes.RAIN;
-            case BLOWING_SNOW, BLIZZARD, SNOW -> ParticleTypes.SNOWFLAKE;
             case HABOOB -> redSandDust != null ? redSandDust : (redSandDust = new BlockStateParticleEffect(ParticleTypes.FALLING_DUST, Blocks.RED_SAND.getDefaultState()));
             case DUST -> sandDust != null ? sandDust : (sandDust = new BlockStateParticleEffect(ParticleTypes.FALLING_DUST, Blocks.SAND.getDefaultState()));
             case ASHFALL -> ParticleTypes.ASH;
             case SEA_FOG, VALLEY_FOG -> ParticleTypes.CLOUD;
             case HEATWAVE -> ParticleTypes.WHITE_ASH;
             case AURORA -> ParticleTypes.END_ROD;
-            default -> a.rain() > .20 ? (a.temperature() < 1 ? ParticleTypes.SNOWFLAKE : ParticleTypes.RAIN) : null;
+            default -> null;
         };
 
         BlockPos.Mutable pos = PARTICLE_POS;
@@ -136,11 +134,9 @@ public final class WildernessClient implements ClientModInitializer {
             boolean subtle = weather == Atmosphere.Weather.HEATWAVE || weather == Atmosphere.Weather.AURORA;
             int count = fog ? (w.getTime() % 5 == 0 ? 1 : 0)
                 : subtle ? (w.getTime() % 4 == 0 ? 1 : 0)
-                : weather == Atmosphere.Weather.HABOOB || weather == Atmosphere.Weather.BLIZZARD
-                    ? Math.min(34, (int) (12 + a.wind() * 0.45))
-                : weather == Atmosphere.Weather.HURRICANE || weather == Atmosphere.Weather.TORNADO
-                    ? Math.min(36, (int) (14 + 16 * a.rain() + a.wind() * 0.25))
-                : Math.min(24, (int) (2 + 14 * a.rain() + a.wind() * .08));
+                : weather == Atmosphere.Weather.HABOOB
+                    ? Math.min(26, (int) (10 + a.wind() * 0.35))
+                : Math.min(14, (int) (2 + 8 * a.rain() + a.wind() * .06));
 
             for (int i = 0; i < count; i++) {
                 double spread = weather == Atmosphere.Weather.AURORA ? 36.0 : 26.0;
@@ -151,26 +147,29 @@ public final class WildernessClient implements ClientModInitializer {
                     : p.getY() + (fog ? random.nextDouble() * 2.5 : 2.5 + random.nextDouble() * 10);
                 pos.set(x, y, z);
                 if (w.isSkyVisible(pos) && w.isAir(pos)) {
-                    double vx = a.windX() * (weather == Atmosphere.Weather.HABOOB || weather == Atmosphere.Weather.BLIZZARD ? .032 : .022);
+                    double vx = a.windX() * (weather == Atmosphere.Weather.HABOOB ? .032 : .022);
                     double vy = fog ? .003 : subtle ? .012 : (weather == Atmosphere.Weather.HABOOB ? -.04 : -.16);
-                    double vz = a.windZ() * (weather == Atmosphere.Weather.HABOOB || weather == Atmosphere.Weather.BLIZZARD ? .032 : .022);
+                    double vz = a.windZ() * (weather == Atmosphere.Weather.HABOOB ? .032 : .022);
                     w.addParticle(primary, x, y, z, vx, vy, vz);
                 }
             }
         }
 
-        // 2. Hurricane / Derecho wind-whipped leaf debris & ocean whitecap spray
+        // 2. Hurricane / Derecho wind-whipped leaf debris (over land only!) & ocean whitecap spray
         if (weather == Atmosphere.Weather.HURRICANE || weather == Atmosphere.Weather.DERECHO || weather == Atmosphere.Weather.TROPICAL_STORM) {
-            int debris = weather == Atmosphere.Weather.HURRICANE ? 7 : 3;
-            ParticleEffect leaf = leafDust != null ? leafDust : (leafDust = new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.OAK_LEAVES.getDefaultState()));
-            for (int i = 0; i < debris; i++) {
-                double x = p.getX() + (random.nextDouble() - 0.5) * 28.0;
-                double z = p.getZ() + (random.nextDouble() - 0.5) * 28.0;
-                double y = p.getY() + 1.0 + random.nextDouble() * 9.0;
-                pos.set(x, y, z);
-                if (!w.isSkyVisible(pos) || !w.isAir(pos)) continue;
-                w.addParticle(random.nextBoolean() ? leaf : ParticleTypes.CLOUD,
-                    x, y, z, a.windX() * 0.036, 0.03 + random.nextDouble() * 0.05, a.windZ() * 0.036);
+            int surfY = w.getTopY(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, p.getBlockX(), p.getBlockZ());
+            boolean overOcean = surfY <= 64 && w.getFluidState(pos.set(p.getBlockX(), Math.max(61, surfY - 1), p.getBlockZ())).isIn(net.minecraft.registry.tag.FluidTags.WATER);
+            if (!overOcean) {
+                int debris = weather == Atmosphere.Weather.HURRICANE ? 4 : 2;
+                ParticleEffect leaf = leafDust != null ? leafDust : (leafDust = new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.OAK_LEAVES.getDefaultState()));
+                for (int i = 0; i < debris; i++) {
+                    double x = p.getX() + (random.nextDouble() - 0.5) * 28.0;
+                    double z = p.getZ() + (random.nextDouble() - 0.5) * 28.0;
+                    double y = p.getY() + 1.0 + random.nextDouble() * 8.0;
+                    pos.set(x, y, z);
+                    if (!w.isSkyVisible(pos) || !w.isAir(pos)) continue;
+                    w.addParticle(leaf, x, y, z, a.windX() * 0.036, 0.03 + random.nextDouble() * 0.05, a.windZ() * 0.036);
+                }
             }
             // Sea spray off open ocean water
             if (p.getY() < 78) {

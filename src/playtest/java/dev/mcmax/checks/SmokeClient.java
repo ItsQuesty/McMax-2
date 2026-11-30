@@ -46,6 +46,10 @@ public final class SmokeClient implements ClientModInitializer {
     private final String worldName="mcmax-check-"+Long.toString(System.currentTimeMillis(),36);
     @Override public void onInitializeClient() {
         if(!Boolean.getBoolean("mcmax.smoke"))return;
+        if(Boolean.getBoolean("mcmax.redditShowcase")) {
+            new RedditShowcase().register();
+            return;
+        }
         if(System.getProperty("mcmax.surveySeed")!=null) {
             new dev.mcmax.wilds.BiomeFieldSurvey().initialize();
             return;

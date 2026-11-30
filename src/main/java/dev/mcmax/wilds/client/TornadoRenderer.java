@@ -89,24 +89,28 @@ public final class TornadoRenderer {
     public static double computeGroundedTouchdownY(ClientWorld world, double sx, double sz, double funnelR, double fallbackEyeY) {
         int tx = (int) Math.floor(sx), tz = (int) Math.floor(sz);
         int sampleR = Math.max(4, (int) Math.round(funnelR * 0.85));
+        int bottomFloor = world.getBottomY() + 4;
         int minY = Integer.MAX_VALUE;
         int[][] offsets = {{0, 0}, {sampleR, 0}, {-sampleR, 0}, {0, sampleR}, {0, -sampleR}};
         for (int[] off : offsets) {
             int qx = tx + off[0], qz = tz + off[1];
             if (world.getChunkManager().isChunkLoaded(qx >> 4, qz >> 4)) {
-                int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, qx, qz);
-                if (top < minY) minY = top;
+                int solidTop = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, qx, qz);
+                int surfTop = world.getTopY(Heightmap.Type.WORLD_SURFACE, qx, qz);
+                int top = Math.max(solidTop, surfTop);
+                // Ignore empty/uninitialized client chunks where getTopY() returns world.getBottomY() (-64)!
+                if (top > bottomFloor && top < minY) minY = top;
             }
         }
         if (minY != Integer.MAX_VALUE) {
-            // Sink 4.0 blocks BELOW the lowest terrain point so ground contact is 100% sealed on any slope!
-            return minY - 4.0;
+            // Sink 3.5 blocks BELOW the lowest real surface point so ground/water contact is 100% sealed on any slope!
+            return Math.max(58.0, minY - 3.5);
         }
         double skyGround = MountainSky.sampleGroundY(sx, sz);
-        if (!Double.isNaN(skyGround)) {
-            return Math.max(59.0, skyGround - 4.0);
+        if (!Double.isNaN(skyGround) && skyGround > bottomFloor) {
+            return Math.max(58.0, skyGround - 3.5);
         }
-        return Math.min(62.0, fallbackEyeY - 12.0);
+        return Math.max(60.0, fallbackEyeY - 12.0);
     }
 
     private static boolean isOverWater(ClientWorld world, double sx, double sz, double groundTopY) {
@@ -114,10 +118,13 @@ public final class TornadoRenderer {
         if (!world.getChunkManager().isChunkLoaded(tx >> 4, tz >> 4)) {
             return groundTopY <= 60.5;
         }
-        int y = (int) Math.floor(groundTopY + 3.5);
-        WATER_PROBE.set(tx, y, tz);
+        int surfY = world.getTopY(Heightmap.Type.WORLD_SURFACE, tx, tz);
+        if (surfY <= world.getBottomY() + 4) {
+            return groundTopY <= 60.5;
+        }
+        WATER_PROBE.set(tx, surfY - 1, tz);
         if (world.getFluidState(WATER_PROBE).getFluid() == Fluids.WATER) return true;
-        WATER_PROBE.set(tx, y - 1, tz);
+        WATER_PROBE.set(tx, surfY, tz);
         return world.getFluidState(WATER_PROBE).getFluid() == Fluids.WATER;
     }
 
@@ -162,138 +169,149 @@ public final class TornadoRenderer {
             if (dist > 820.0) continue;
 
             double funnelR = s.funnelRadius();
-            double baseY = computeGroundedTouchdownY(client.world, s.x(), s.z(), funnelR, eye.y);
+            // Sculpted real-world vortex scale: keeps an iconic crisp twisting stovepipe/wedge silhouette
+            // (~5-6 blocks core radius, ~11-24 blocks wide funnel, ~46 blocks wall cloud) instead of a 370-block fog wall!
+            double coreScale = Field.clamp(funnelR * 0.32, 2.8, 6.2);
+            double baseY = computeGroundedTouchdownY(client.world, s.x(), s.z(), coreScale * 1.5, eye.y);
             boolean waterspout = isOverWater(client.world, s.x(), s.z(), baseY);
             double by = baseY - eye.y;
-            double height = 148.0;
+            double height = 136.0;
             float distFade = (float) Field.clamp(1.0 - Math.max(0.0, dist - 480.0) / 340.0, 0.0, 1.0);
             float strength = (float) Math.min(1.25, s.strength());
 
             // Internal mesocyclone lightning pulse illuminating wall cloud & upper funnel
-            double boltWave = Math.sin(animTime * 4.3 + s.x() * 0.01) * Math.sin(animTime * 11.7 + s.z() * 0.01);
-            float internalBolt = boltWave > 0.89 ? (float) ((boltWave - 0.89) / 0.11) * 0.85f : 0.0f;
+            double boltWave = Math.sin(animTime * 3.8 + s.x() * 0.01) * Math.sin(animTime * 9.7 + s.z() * 0.01);
+            float internalBolt = boltWave > 0.58 ? (float) Math.min(1.0, (boltWave - 0.58) / 0.30) * 0.90f : 0.0f;
             float boltLight = Math.max(globalFlash * 0.65f, internalBolt);
-            float baseLight = 0.24f + 0.56f * day;
+            float baseLight = 0.26f + 0.62f * day;
 
-            // 1. Massive churning Ground Debris Bowl (earthy brown-charcoal over land, turquoise-white foam over ocean!)
-            int bowlCount = 46;
+            // 1. Violent churning Ground Debris Bowl (warm earthy brown-charcoal over land, turquoise-white foam over ocean!)
+            int bowlCount = 52;
             for (int i = 0; i < bowlCount; i++) {
                 double u = Field.unit(1301, i, 1);
                 double v = Field.unit(1307, i, 2);
-                double climb = (u + animTime * (0.48 + 0.25 * v)) % 1.0;
-                double t = climb * 0.22; // Ground contact zone: baseY .. baseY + 32
-                double ang = v * Math.PI * 2.0 + animTime * (4.8 - 1.6 * climb) + climb * 4.5;
-                double rad = funnelR * (0.55 + 2.35 * (1.0 - climb * 0.45) * (0.45 + 0.55 * Field.unit(1319, i, 3)));
-                double ox = dx + bendX(t, animTime) * 0.55 + Math.cos(ang) * rad;
-                double oz = dz + bendZ(t, animTime) * 0.55 + Math.sin(ang) * rad;
-                double oy = by + 1.5 + climb * 26.0 + Field.unit(1321, i, 4) * 3.5;
+                double climb = (u + animTime * (0.55 + 0.28 * v)) % 1.0;
+                double t = climb * 0.14; // Ground contact zone: baseY .. baseY + 19
+                double ang = v * Math.PI * 2.0 + animTime * (5.6 - 1.8 * climb) + climb * 5.0;
+                double rad = coreScale * (0.55 + 1.85 * (1.0 - climb * 0.55) * (0.45 + 0.55 * Field.unit(1319, i, 3)));
+                double ox = dx + bendX(t, animTime) * 0.60 + Math.cos(ang) * rad;
+                double oz = dz + bendZ(t, animTime) * 0.60 + Math.sin(ang) * rad;
+                double oy = by + 1.0 + climb * 18.0 + Field.unit(1321, i, 4) * 2.0;
 
-                float sunRim = (float) (0.85 + 0.22 * Math.cos(ang) * sunDirX);
+                float sunSide = (float) Math.cos(ang) * (float) (Math.abs(sunDirX) < 0.25 ? 0.85 : Math.signum(sunDirX));
+                float rimBoost = Math.max(0f, sunSide) * 0.28f;
                 float puffR, puffG, puffB;
                 int sprite;
                 if (waterspout) {
-                    puffR = Math.min(1f, (baseLight * 0.72f + boltLight * 0.35f) * sunRim);
-                    puffG = Math.min(1f, (baseLight * 0.88f + boltLight * 0.38f) * sunRim);
-                    puffB = Math.min(1f, (baseLight * 0.94f + boltLight * 0.42f) * sunRim);
+                    puffR = Math.min(1f, baseLight * 0.68f + rimBoost + boltLight * 0.35f);
+                    puffG = Math.min(1f, baseLight * 0.86f + rimBoost + boltLight * 0.38f);
+                    puffB = Math.min(1f, baseLight * 0.94f + rimBoost + boltLight * 0.42f);
                     sprite = (i % 3 == 0) ? 7 : 6;
                 } else {
-                    float earthy = (float) (1.0 - climb * 0.65);
-                    puffR = Math.min(1f, baseLight * (0.44f + 0.16f * earthy) * sunRim + boltLight * 0.22f);
-                    puffG = Math.min(1f, baseLight * (0.39f + 0.08f * earthy) * sunRim + boltLight * 0.24f);
-                    puffB = Math.min(1f, baseLight * (0.34f + 0.02f * earthy) * sunRim + boltLight * 0.28f);
+                    float earthy = (float) (1.0 - climb * 0.60);
+                    puffR = Math.min(1f, baseLight * (0.36f + 0.22f * earthy) + rimBoost * 0.55f + boltLight * 0.18f);
+                    puffG = Math.min(1f, baseLight * (0.26f + 0.12f * earthy) + rimBoost * 0.42f + boltLight * 0.18f);
+                    puffB = Math.min(1f, baseLight * (0.16f + 0.04f * earthy) + rimBoost * 0.30f + boltLight * 0.20f);
                     sprite = (i % 4 == 0) ? (i % 4) : 6;
                 }
-                float size = (float) (funnelR * (0.85 + 0.65 * (1.0 - climb * 0.3) + 0.25 * u));
-                float alpha = (float) (0.78 * (1.0 - climb * 0.55) * distFade * Math.min(1f, strength));
-                float roll = (float) (animTime * (i % 2 == 0 ? 1.8 : -1.6) + i * 0.73);
+                float size = (float) (coreScale * (0.58 + 0.45 * (1.0 - climb * 0.35) + 0.18 * u));
+                float alpha = (float) (0.88 * (1.0 - climb * 0.46) * distFade * Math.min(1f, strength));
+                float roll = (float) (animTime * (i % 2 == 0 ? 1.9 : -1.7) + i * 0.73);
                 addPuff(ox, oy, oz, size, roll, puffR, puffG, puffB, alpha, sprite);
             }
 
-            // 2. Primary Boiling Helical Volumetric Condensation Funnel (118 overlapping upward-sucking cloud billows!)
-            int coreCount = 118;
+            // 2. Primary Sculpted S-Curve Volumetric Condensation Funnel (136 crisp, sharp billowing puffs!)
+            int coreCount = 136;
             for (int i = 0; i < coreCount; i++) {
                 double seedA = Field.unit(2111, i, 1);
                 double seedB = Field.unit(2113, i, 2);
-                double t = (i / (double) coreCount + animTime * (0.24 + 0.06 * seedA)) % 1.0;
-                double funnelT = 0.015 + t * 0.93;
+                double t = (i / (double) coreCount + animTime * (0.28 + 0.06 * seedA)) % 1.0;
+                double funnelT = 0.010 + t * 0.95;
                 double spineX = dx + bendX(funnelT, animTime);
                 double spineZ = dz + bendZ(funnelT, animTime);
-                double profileR = profileRadius(funnelT, funnelR);
+                double profileR = profileRadius(funnelT, coreScale);
 
-                // Tight swirling double-helix condensation wall
-                double ang = (i * 2.39996) + animTime * (5.2 - 2.4 * funnelT) + funnelT * 9.5;
-                double shellJitter = 0.42 + 0.58 * seedB;
+                // Tight swirling double-helix condensation wall with unmistakable crisp silhouette
+                double ang = (i * 2.39996) + animTime * (5.8 - 2.6 * funnelT) + funnelT * 11.5;
+                double shellJitter = 0.32 + 0.68 * seedB;
                 double rad = profileR * shellJitter;
                 double ox = spineX + Math.cos(ang) * rad;
                 double oz = spineZ + Math.sin(ang) * rad;
                 double oy = by + funnelT * height;
 
-                // Dramatic storm-cell lighting: sunlit silver-emerald rim vs menacing dark slate core
-                float sunSide = (float) Math.max(-0.4, Math.cos(ang) * sunDirX);
-                float shade = (0.48f + 0.26f * (1.0f - (float) funnelT * 0.45f) + 0.18f * sunSide);
-                float greenBruise = (float) (0.04 + 0.08 * funnelT);
-                float upperBolt = boltLight * (float) Field.clamp((funnelT - 0.35) / 0.65, 0.0, 1.0);
+                // Dramatic high-contrast lighting: menacing dark charcoal-slate core vs bright sunlit silver rim!
+                float sunSide = (float) Math.cos(ang) * (float) (Math.abs(sunDirX) < 0.25 ? 0.85 : Math.signum(sunDirX));
+                float coreShade = 0.14f + 0.10f * (1.0f - (float) funnelT * 0.35f);
+                float rimLight = (float) Math.pow(Math.max(0.0, sunSide), 1.5) * 0.56f;
+                float upperBolt = boltLight * (float) Field.clamp((funnelT - 0.30) / 0.70, 0.0, 1.0);
                 float pr, pg, pb;
                 if (waterspout) {
-                    pr = Math.min(1f, baseLight * shade * 0.78f + upperBolt * 0.42f);
-                    pg = Math.min(1f, baseLight * shade * 0.90f + upperBolt * 0.48f);
-                    pb = Math.min(1f, baseLight * shade * 0.96f + upperBolt * 0.56f);
+                    pr = Math.min(1f, baseLight * (coreShade * 1.4f + rimLight * 0.85f) + upperBolt * 0.45f);
+                    pg = Math.min(1f, baseLight * (coreShade * 1.65f + rimLight * 0.95f) + upperBolt * 0.50f);
+                    pb = Math.min(1f, baseLight * (coreShade * 1.80f + rimLight * 1.00f) + upperBolt * 0.58f);
                 } else {
-                    pr = Math.min(1f, baseLight * shade * 0.72f + upperBolt * 0.42f);
-                    pg = Math.min(1f, baseLight * shade * (0.78f + greenBruise) + upperBolt * 0.48f);
-                    pb = Math.min(1f, baseLight * shade * 0.76f + upperBolt * 0.58f);
+                    pr = Math.min(1f, baseLight * (coreShade * 0.86f + rimLight * 0.92f) + upperBolt * 0.45f);
+                    pg = Math.min(1f, baseLight * (coreShade * 0.92f + rimLight * 0.96f) + upperBolt * 0.52f);
+                    pb = Math.min(1f, baseLight * (coreShade * 1.02f + rimLight * 1.00f) + upperBolt * 0.62f);
                 }
 
-                float size = (float) (profileR * (0.96 + 0.42 * seedA));
-                // Keep bottom fully opaque and taper smoothly only into the top wall cloud
-                float alpha = (float) (0.86 * (1.0 - Math.max(0.0, funnelT - 0.82) * 1.4) * distFade * Math.min(1f, strength));
-                float roll = (float) (animTime * (i % 2 == 0 ? 1.3 : -1.1) + seedB * 6.28);
+                // Crisp high-resolution puff radii (2.2..11 blocks MAX -> razor sharp billowing texture at 1080p!)
+                float size = (float) Field.clamp(profileR * (0.62 + 0.24 * seedA), 2.2, 11.5);
+                float alpha = (float) (0.94 * (1.0 - Math.max(0.0, funnelT - 0.88) * 1.5) * distFade * Math.min(1f, strength));
+                float roll = (float) (animTime * (i % 2 == 0 ? 1.5 : -1.3) + seedB * 6.28);
                 addPuff(ox, oy, oz, size, roll, pr, pg, pb, alpha, i % 4);
             }
 
-            // 3. Orbiting Secondary Suction Sub-Vortices whipping around strong wedges
-            if (strength >= 0.72f && dist < 440.0) {
+            // 3. Orbiting Secondary Suction Sub-Vortices whipping around the base
+            if (strength >= 0.70f && dist < 440.0) {
                 for (int sv = 0; sv < 2; sv++) {
-                    double orbitAng = animTime * 2.4 + sv * Math.PI;
-                    double orbitR = funnelR * 1.65;
+                    double orbitAng = animTime * 2.8 + sv * Math.PI;
+                    double orbitR = coreScale * 1.65;
                     for (int k = 0; k < 14; k++) {
-                        double kt = (k / 14.0 + animTime * 0.42) % 1.0;
-                        double wy = by + kt * 54.0;
-                        double localAng = orbitAng + kt * 5.0;
-                        double wx = dx + Math.cos(localAng) * orbitR * (1.0 - kt * 0.25) + Math.sin(kt * 6.0) * 1.6;
-                        double wz = dz + Math.sin(localAng) * orbitR * (1.0 - kt * 0.25) + Math.cos(kt * 6.0) * 1.6;
-                        float sz = (float) (funnelR * (0.36 + 0.22 * kt));
-                        float a = (float) (0.58 * (1.0 - kt * 0.75) * distFade);
-                        addPuff(wx, wy, wz, sz, (float) (animTime * 2.5 + k),
-                            baseLight * 0.44f, baseLight * 0.48f, baseLight * 0.47f, a, (k + sv) % 4);
+                        double kt = (k / 14.0 + animTime * 0.45) % 1.0;
+                        double wy = by + kt * 42.0;
+                        double localAng = orbitAng + kt * 5.2;
+                        double wx = dx + bendX(kt * 0.3, animTime) + Math.cos(localAng) * orbitR * (1.0 - kt * 0.25);
+                        double wz = dz + bendZ(kt * 0.3, animTime) + Math.sin(localAng) * orbitR * (1.0 - kt * 0.25);
+                        float sz = (float) Math.max(1.5, coreScale * (0.34 + 0.22 * kt));
+                        float a = (float) (0.70 * (1.0 - kt * 0.70) * distFade);
+                        addPuff(wx, wy, wz, sz, (float) (animTime * 2.6 + k),
+                            baseLight * 0.20f, baseLight * 0.22f, baseLight * 0.25f, a, (k + sv) % 4);
                     }
                 }
             }
 
-            // 4. Colossal Rotating Supercell Mesocyclone Wall Cloud & Striated Shelf Collar
-            int wallCount = 52;
-            double topX = dx + bendX(0.95, animTime);
-            double topZ = dz + bendZ(0.95, animTime);
+            // 4. Sculpted Rotating Supercell Mesocyclone Wall Cloud crowning the funnel (leaves open sky on left/right!)
+            int wallCount = 54;
+            double topX = dx + bendX(0.96, animTime);
+            double topZ = dz + bendZ(0.96, animTime);
             for (int i = 0; i < wallCount; i++) {
-                int tier = i % 3; // 0 = dark lowered collar, 1 = mid striated mesocyclone, 2 = broad anvil shelf
+                int tier = i % 3; // 0 = dark lowered collar, 1 = mid striated mesocyclone, 2 = upper shelf cap
                 double frac = (i / 3) / (double) (wallCount / 3);
                 double ang = frac * Math.PI * 2.0 + animTime * (1.15 - tier * 0.28) + tier * 1.05;
-                double tierR = funnelR * (tier == 0 ? 3.2 : (tier == 1 ? 5.6 : 8.2)) * (0.85 + 0.30 * Field.unit(3311, i, tier));
+                double tierR = coreScale * (tier == 0 ? 3.2 : (tier == 1 ? 5.6 : 8.2)) * (0.88 + 0.24 * Field.unit(3311, i, tier));
                 double wx = topX + Math.cos(ang) * tierR;
                 double wz = topZ + Math.sin(ang) * tierR;
-                double wy = by + height - 10.0 + tier * 14.0 + Field.unit(3313, i, tier) * 7.0;
-                float size = (float) (funnelR * (tier == 0 ? 2.4 : (tier == 1 ? 3.5 : 4.6)));
+                double wy = by + height - 6.0 + tier * 9.5 + Field.unit(3313, i, tier) * 4.0;
+                float size = (float) (coreScale * (tier == 0 ? 1.65 : (tier == 1 ? 2.25 : 2.95)));
 
-                float shade = tier == 0 ? 0.34f : (tier == 1 ? 0.44f : 0.56f);
-                float pr = Math.min(1f, baseLight * shade * 0.76f + boltLight * (tier == 0 ? 0.55f : 0.35f));
-                float pg = Math.min(1f, baseLight * shade * 0.90f + boltLight * (tier == 0 ? 0.62f : 0.38f));
-                float pb = Math.min(1f, baseLight * shade * 0.84f + boltLight * (tier == 0 ? 0.72f : 0.46f));
-                float a = (tier == 2 ? 0.68f : 0.88f) * distFade;
+                float shade = tier == 0 ? 0.16f : (tier == 1 ? 0.26f : 0.42f);
+                float pr = Math.min(1f, baseLight * shade * 0.84f + boltLight * (tier == 0 ? 0.62f : 0.40f));
+                float pg = Math.min(1f, baseLight * shade * 0.94f + boltLight * (tier == 0 ? 0.68f : 0.44f));
+                float pb = Math.min(1f, baseLight * shade * 0.96f + boltLight * (tier == 0 ? 0.78f : 0.52f));
+                float a = (tier == 2 ? 0.78f : 0.92f) * distFade;
                 addPuff(wx, wy, wz, size, (float) (animTime * 0.45 + i), pr, pg, pb, a, i % 4);
             }
         }
 
         // Draw all volumetric puffs sorted back-to-front in a single batched draw call!
+        // Push shader fog past the tornado distance while drawing volumetric puffs/debris so Iris/Vanilla fog
+        // never washes soft feathered billboard edges into flat fog-colored rectangles!
+        float prevFogStart = RenderSystem.getShaderFogStart();
+        float prevFogEnd = RenderSystem.getShaderFogEnd();
+        RenderSystem.setShaderFogStart(Math.max(prevFogStart, 360f));
+        RenderSystem.setShaderFogEnd(Math.max(prevFogEnd, 820f));
+        try {
         if (puffCount > 0) {
             Arrays.sort(ACTIVE, 0, puffCount, FAR_TO_NEAR);
             RenderSystem.enableBlend();
@@ -331,12 +349,12 @@ public final class TornadoRenderer {
                 double dx = s.x() - eye.x, dz = s.z() - eye.z;
                 double dist = Math.hypot(dx, dz);
                 if (dist > 340.0) continue;
-                double funnelR = s.funnelRadius();
-                double baseY = computeGroundedTouchdownY(client.world, s.x(), s.z(), funnelR, eye.y);
+                double coreScale = Field.clamp(s.funnelRadius() * 0.32, 2.8, 6.2);
+                double baseY = computeGroundedTouchdownY(client.world, s.x(), s.z(), coreScale * 1.5, eye.y);
                 boolean waterspout = isOverWater(client.world, s.x(), s.z(), baseY);
-                float distFade = (float) Field.clamp(1.0 - Math.max(0.0, dist - 200.0) / 140.0, 0.0, 1.0);
-                float light = 0.30f + 0.65f * day;
-                emitTumblingDebris(debrisBuf, mat, dx, baseY - eye.y, dz, funnelR, animTime, waterspout, light, distFade);
+                float distFade = (float) Field.clamp(1.0 - Math.max(0.0, dist - 220.0) / 140.0, 0.0, 1.0);
+                float light = 0.32f + 0.65f * day;
+                emitTumblingDebris(debrisBuf, mat, dx, baseY - eye.y, dz, coreScale, animTime, waterspout, light, distFade);
             }
             var builtDebris = debrisBuf.endNullable();
             if (builtDebris != null) BufferRenderer.drawWithGlobalProgram(builtDebris);
@@ -348,17 +366,17 @@ public final class TornadoRenderer {
                 if (!s.isTornado()) continue;
                 double dx = s.x() - eye.x, dz = s.z() - eye.z;
                 if (Math.hypot(dx, dz) > 650.0) continue;
-                double boltWave = Math.sin(animTime * 4.3 + s.x() * 0.01) * Math.sin(animTime * 11.7 + s.z() * 0.01);
-                if (boltWave <= 0.91) continue;
-                float intensity = (float) ((boltWave - 0.91) / 0.09);
-                double funnelR = s.funnelRadius();
-                double baseY = computeGroundedTouchdownY(client.world, s.x(), s.z(), funnelR, eye.y);
+                double boltWave = Math.sin(animTime * 3.8 + s.x() * 0.01) * Math.sin(animTime * 9.7 + s.z() * 0.01);
+                if (boltWave <= 0.58) continue;
+                float intensity = (float) Math.min(1.0, (boltWave - 0.58) / 0.30);
+                double coreScale = Field.clamp(s.funnelRadius() * 0.32, 2.8, 6.2);
+                double baseY = computeGroundedTouchdownY(client.world, s.x(), s.z(), coreScale * 1.5, eye.y);
                 long boltSeed = (long) Math.floor(animTime * 2.2) * 31337L + (long) s.x();
                 double ang = Field.unit(boltSeed, 1, 2) * Math.PI * 2.0;
-                double bx = dx + Math.cos(ang) * funnelR * 2.4;
-                double bz = dz + Math.sin(ang) * funnelR * 2.4;
-                emitLightningBolt(boltBuf, mat, bx, baseY - eye.y + 136.0, bz,
-                    dx + Math.cos(ang) * funnelR * 1.4, baseY - eye.y + 4.0, dz + Math.sin(ang) * funnelR * 1.4,
+                double bx = dx + Math.cos(ang) * coreScale * 4.5;
+                double bz = dz + Math.sin(ang) * coreScale * 4.5;
+                emitLightningBolt(boltBuf, mat, bx, baseY - eye.y + 132.0, bz,
+                    dx + Math.cos(ang) * coreScale * 2.6, baseY - eye.y + 4.0, dz + Math.sin(ang) * coreScale * 2.6,
                     camRight, boltSeed, intensity);
             }
             var builtBolts = boltBuf.endNullable();
@@ -368,6 +386,10 @@ public final class TornadoRenderer {
             RenderSystem.depthMask(true);
             RenderSystem.enableCull();
             RenderSystem.disableBlend();
+        }
+        } finally {
+            RenderSystem.setShaderFogStart(prevFogStart);
+            RenderSystem.setShaderFogEnd(prevFogEnd);
         }
     }
 
@@ -397,19 +419,19 @@ public final class TornadoRenderer {
     private static void emitTumblingDebris(BufferBuilder b, Matrix4f m, double cx, double by, double cz,
                                            double funnelR, double animTime, boolean waterspout, float light, float distFade) {
         float[][] palette = waterspout ? WATER_DEBRIS_COLORS : LAND_DEBRIS_COLORS;
-        int count = 42;
+        int count = 68;
         for (int i = 0; i < count; i++) {
             double u = Field.unit(7703, i, 1);
             double v = Field.unit(7717, i, 2);
             double climb = (u + animTime * (0.28 + 0.16 * v)) % 1.0;
-            double t = climb * 0.52;
+            double t = climb * 0.56;
             double ang = v * Math.PI * 2.0 + animTime * (6.2 - 1.8 * climb) + climb * 11.0;
-            double rad = profileRadius(t, funnelR) * (1.08 + 0.85 * Field.unit(7723, i, 3));
+            double rad = profileRadius(t, funnelR) * (1.20 + 1.05 * Field.unit(7723, i, 3));
             double px = cx + bendX(t, animTime) + Math.cos(ang) * rad;
             double pz = cz + bendZ(t, animTime) + Math.sin(ang) * rad;
-            double py = by + 3.5 + climb * 72.0;
+            double py = by + 3.5 + climb * 78.0;
 
-            float half = (float) ((waterspout ? 0.28 : 0.34) + 0.38 * Field.unit(7727, i, 4));
+            float half = (float) ((waterspout ? 0.38 : 0.48) + 0.52 * Field.unit(7727, i, 4));
             float[] rgb = palette[i % palette.length];
             float r = rgb[0] * light, g = rgb[1] * light, bl = rgb[2] * light;
             float alpha = (waterspout ? 0.72f : 0.94f) * (1.0f - (float) climb * 0.45f) * distFade;
@@ -482,20 +504,22 @@ public final class TornadoRenderer {
     }
 
     private static double bendX(double t, double animTime) {
-        return Math.sin(t * 4.0 - animTime * 0.52) * (6.2 * t * (1.0 - 0.30 * t))
-            + Math.cos(t * 2.2 + animTime * 0.26) * (3.6 * t);
+        // Sweeping sinuous S-curve twist so the funnel looks unmistakably alive from ground to wall cloud
+        return Math.sin(t * 4.2 - animTime * 0.52) * (11.5 * t * (1.0 - 0.26 * t))
+            + Math.cos(t * 2.0 + animTime * 0.24) * (6.5 * t);
     }
 
     private static double bendZ(double t, double animTime) {
-        return Math.cos(t * 3.5 - animTime * 0.46) * (6.2 * t * (1.0 - 0.30 * t))
-            + Math.sin(t * 2.4 - animTime * 0.22) * (3.6 * t);
+        return Math.cos(t * 3.6 - animTime * 0.46) * (11.5 * t * (1.0 - 0.26 * t))
+            + Math.sin(t * 2.3 - animTime * 0.22) * (6.5 * t);
     }
 
-    private static double profileRadius(double t, double baseR) {
-        // Violent tornado trumpet profile: wide grounded base -> taut suction waist -> sweeping wedge flare
-        double flare = 0.62 + 0.55 * Math.pow(t, 1.35) + 3.45 * Math.pow(t, 3.4);
-        double groundSkirt = 0.58 * Math.exp(-t * 11.0);
-        return baseR * (flare + groundSkirt);
+    private static double profileRadius(double t, double coreScale) {
+        // Iconic sculpted stovepipe-to-trumpet tornado silhouette:
+        // tight violent touchdown tip (~2.8b) -> taut twisting mid-funnel (~5-8b) -> dramatic flaring collar (~22b)
+        double core = 0.45 + 0.65 * Math.pow(t, 1.30) + 2.75 * Math.pow(t, 3.6);
+        double groundSkirt = 0.25 * Math.exp(-t * 14.0);
+        return coreScale * (core + groundSkirt);
     }
 
     private TornadoRenderer() {}

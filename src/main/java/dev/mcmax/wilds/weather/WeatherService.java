@@ -226,7 +226,7 @@ public final class WeatherService {
                     var src = ctx.getSource();
                     var s = in(src.getWorld());
                     if (s == null) return 0;
-                    triggerPreview(s, src.getPosition(), src.getRotation().y, "tornado", 105, 3600);
+                    triggerPreview(s, src.getPosition(), src.getRotation().y, "tornado", 160, 3600);
                     src.sendFeedback(() -> Text.literal("TORNADO WARNING: A violent supercell tornado has touched down ahead and is tracking toward your position!").formatted(Formatting.RED), false);
                     return 1;
                 }))

@@ -499,8 +499,18 @@ public final class ShipBlueprint {
             map.put(new BlockPos(x, 0, -halfLen), trim);
         }
         int spritLen = cls.tier + 1;
-        for (int s = 1; s <= spritLen; s++) {
-            map.put(new BlockPos(0, s / 2, halfLen + 1 + s), mast);
+        BlockState horizMast = mast.contains(net.minecraft.state.property.Properties.AXIS)
+            ? mast.with(net.minecraft.state.property.Properties.AXIS, Direction.Axis.Z) : mast;
+        for (int s = 0; s <= spritLen; s++) {
+            int sy = s / 2;
+            int sz = halfLen + 1 + s;
+            map.put(new BlockPos(0, sy, sz), horizMast);
+            if (s > 0 && (s / 2) > ((s - 1) / 2)) {
+                // Continuous timber step-join so the bowsprit never floats disconnected in mid-air
+                map.put(new BlockPos(0, sy - 1, sz), Blocks.SPRUCE_STAIRS.getDefaultState()
+                    .with(net.minecraft.block.StairsBlock.FACING, Direction.NORTH)
+                    .with(net.minecraft.block.StairsBlock.HALF, net.minecraft.block.enums.BlockHalf.TOP));
+            }
         }
         // Raised quarterdeck / stern cabin on Brigantine, Frigate & Galleon
         if (cls.tier >= 3) {

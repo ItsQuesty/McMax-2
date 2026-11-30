@@ -10,7 +10,7 @@
     <AssemblyName>McMax2Launcher</AssemblyName>
     <Product>McMax 2 • Continental Wilderness</Product>
     <Version>0.7.0</Version>
-    <InformationalVersion>0.7.0-alpha.1</InformationalVersion>
+    <InformationalVersion>0.7.0-alpha.2</InformationalVersion>
   </PropertyGroup>
 
   <ItemGroup>

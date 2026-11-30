@@ -98,34 +98,33 @@ def make_volumetric_puff(seed, swirl=0.35, gritty=False):
 def make_rain_sheet():
     lin = np.linspace(0.0, 1.0, SIZE)
     xx, yy = np.meshgrid(lin, lin)
-    # Multi-streak rain curtain: 9 crisp velocity-blurred raindrop streaks of varied length & brightness
+    # Delicate, organic hair-fine rain streaks (staggered lengths & positions so sheets never read as thick parallel bars)
     alpha = np.zeros((SIZE, SIZE), dtype=np.float64)
     bright = np.zeros((SIZE, SIZE), dtype=np.float64)
-    rng = np.random.default_rng(202611)
-    for _ in range(13):
-        cx = rng.uniform(0.08, 0.92)
-        cy = rng.uniform(0.18, 0.82)
-        half_w = rng.uniform(0.011, 0.022)
-        half_h = rng.uniform(0.16, 0.42)
-        intensity = rng.uniform(0.55, 1.0)
+    rng = np.random.default_rng(202617)
+    for _ in range(9):
+        cx = rng.uniform(0.10, 0.90)
+        cy = rng.uniform(0.22, 0.78)
+        half_w = rng.uniform(0.0055, 0.0105)
+        half_h = rng.uniform(0.10, 0.24)
+        intensity = rng.uniform(0.38, 0.85)
         dx = np.abs(xx - cx) / half_w
         dy = np.abs(yy - cy) / half_h
-        streak = np.exp(-dx * dx * 2.2) * np.clip(1.0 - dy * dy, 0.0, 1.0)
-        # Slightly brighter leading (bottom) tip of falling raindrop
-        tip = 0.72 + 0.35 * smoothstep(cy - half_h, cy + half_h, yy)
+        streak = np.exp(-dx * dx * 3.0) * np.clip(1.0 - dy * dy, 0.0, 1.0)
+        tip = 0.65 + 0.35 * smoothstep(cy - half_h, cy + half_h, yy)
         alpha = np.maximum(alpha, streak * intensity)
         bright = np.maximum(bright, streak * tip)
 
-    # Soft vertical edge fade so stacked rain sheets tile seamlessly without hard seams
-    v_fade = smoothstep(0.0, 0.12, yy) * smoothstep(1.0, 0.88, yy)
-    h_fade = smoothstep(0.0, 0.06, xx) * smoothstep(1.0, 0.94, xx)
+    # Soft vertical & horizontal fade so stacked rain sheets blend invisibly
+    v_fade = smoothstep(0.0, 0.14, yy) * (1.0 - smoothstep(0.86, 1.0, yy))
+    h_fade = smoothstep(0.0, 0.08, xx) * (1.0 - smoothstep(0.92, 1.0, xx))
     alpha *= v_fade * h_fade
 
     rgba = np.zeros((SIZE, SIZE, 4), dtype=np.uint8)
-    rgba[..., 0] = np.clip((0.80 + 0.20 * bright) * 255, 0, 255).astype(np.uint8)
-    rgba[..., 1] = np.clip((0.88 + 0.12 * bright) * 255, 0, 255).astype(np.uint8)
+    rgba[..., 0] = np.clip((0.76 + 0.22 * bright) * 255, 0, 255).astype(np.uint8)
+    rgba[..., 1] = np.clip((0.86 + 0.14 * bright) * 255, 0, 255).astype(np.uint8)
     rgba[..., 2] = np.clip((0.96 + 0.04 * bright) * 255, 0, 255).astype(np.uint8)
-    rgba[..., 3] = np.clip(alpha * 235, 0, 255).astype(np.uint8)
+    rgba[..., 3] = np.clip(alpha * 195, 0, 255).astype(np.uint8)
     return rgba
 
 

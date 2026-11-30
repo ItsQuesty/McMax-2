@@ -138,6 +138,11 @@ public final class WeatherEffectsRenderer {
         float densityScale = pMode == ParticlesMode.MINIMAL ? 0.38f : (pMode == ParticlesMode.DECREASED ? 0.68f : 1.0f);
 
         // 1. Textured 3D wind-slanted rain sheets, snow curtains, haboob dust walls, splashes & storm mist
+        float prevFogStart = RenderSystem.getShaderFogStart();
+        float prevFogEnd = RenderSystem.getShaderFogEnd();
+        RenderSystem.setShaderFogStart(Math.max(prevFogStart, 220f));
+        RenderSystem.setShaderFogEnd(Math.max(prevFogEnd, 520f));
+        try {
         if (isRain || isSnow || isHaboob || isHail || isAsh) {
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
@@ -201,6 +206,10 @@ public final class WeatherEffectsRenderer {
                 RenderSystem.disableBlend();
             }
         }
+        } finally {
+            RenderSystem.setShaderFogStart(prevFogStart);
+            RenderSystem.setShaderFogEnd(prevFogEnd);
+        }
     }
 
     /**
@@ -225,15 +234,20 @@ public final class WeatherEffectsRenderer {
         // Unit axis along the slanted rain streak (pointing down-wind)
         double dirX = vx / vLen, dirY = vy / vLen, dirZ = vz / vLen;
 
-        int sheets = (int) ((85 + rain * 155 + (violent ? 70 : 0)) * densityScale);
-        double maxDist = violent ? 24.0 : 21.0;
+        // Realistic supercell dry-inflow slot: when observing a tornado from outside its rain-wrapped core (>85 blocks),
+        // thin local rain curtains so the sculpted funnel & lightning stay crystal-clear instead of washed out!
+        boolean tornadoInflow = air.weather() == Atmosphere.Weather.TORNADO;
+        double rainScale = tornadoInflow ? 0.35 : 1.0;
+
+        int sheets = (int) ((54 + rain * 84 + (violent ? 28 : 0)) * densityScale * rainScale);
+        double maxDist = violent ? 25.0 : 22.0;
         double boxH = 22.0;
 
-        // Crisp cool-silver storm-lit rain tint (neutralized so it looks realistic, never neon blue)
-        float cr = Math.min(1f, light * (withHail ? 0.94f : 0.82f));
-        float cg = Math.min(1f, light * (withHail ? 0.97f : 0.88f));
-        float cb = Math.min(1f, light * 0.96f);
-        float baseAlpha = (float) Math.clamp(0.32 + rain * 0.44 + (violent ? 0.14 : 0.0), 0.25, 0.86);
+        // Delicate cool silver-blue translucent rain (cinematic storm atmosphere without laser bars!)
+        float cr = Math.min(1f, light * (withHail ? 0.90f : 0.76f));
+        float cg = Math.min(1f, light * (withHail ? 0.95f : 0.85f));
+        float cb = Math.min(1f, light * 0.98f);
+        float baseAlpha = (float) (Math.clamp(0.14 + rain * 0.16 + (violent ? 0.04 : 0.0), 0.12, 0.32) * (tornadoInflow ? 0.65 : 1.0));
 
         // Tile 3D scrolling wind-advected lattice anchored to world coordinates so sheets don't swim with camera turns!
         double scrollX = vx * timeSec * 1.15;
@@ -244,7 +258,7 @@ public final class WeatherEffectsRenderer {
             double h1 = Field.unit(4111, i, 1);
             double h2 = Field.unit(4117, i, 2);
             double h3 = Field.unit(4127, i, 3);
-            double rad = 2.6 + Math.pow(h1, 0.72) * (maxDist - 2.6);
+            double rad = 4.2 + Math.pow(h1, 0.72) * (maxDist - 4.2);
             double ang = h2 * Math.PI * 2.0 + (i * 0.6180339);
 
             // Wrap seamlessly around the camera in a world-locked 3D torus
@@ -279,7 +293,7 @@ public final class WeatherEffectsRenderer {
             double sideY = dirZ * rx - dirX * rz;
             double sideZ = dirX * ry - dirY * rx;
             double sideLen = Math.max(1e-4, Math.sqrt(sideX * sideX + sideY * sideY + sideZ * sideZ));
-            float halfW = (float) ((withHail && i % 4 == 0) ? 0.18 : (0.72 + 0.55 * Field.unit(4139, i, 5)));
+            float halfW = (float) ((withHail && i % 4 == 0) ? 0.14 : (0.44 + 0.30 * Field.unit(4139, i, 5)));
             float sx = (float) (sideX / sideLen) * halfW;
             float sy = (float) (sideY / sideLen) * halfW;
             float sz = (float) (sideZ / sideLen) * halfW;
@@ -353,9 +367,11 @@ public final class WeatherEffectsRenderer {
         int count = (int) ((blizzard ? 210 : (blowing ? 145 : 95)) * densityScale);
         double maxDist = blizzard ? 22.0 : 20.0;
         double span = maxDist * 2.0;
-        float cr = Math.min(1f, light * 0.95f);
-        float cg = Math.min(1f, light * 0.98f);
-        float cb = Math.min(1f, light * 1.02f);
+        // Snow reflects ambient sky light brightly — never render as dark charcoal silhouettes at dusk/sunrise!
+        float snowLight = Math.max(0.66f, Math.min(1.0f, light * 1.15f + 0.18f));
+        float cr = Math.min(1f, snowLight * 0.96f);
+        float cg = Math.min(1f, snowLight * 0.98f);
+        float cb = Math.min(1f, snowLight * 1.02f);
 
         for (int i = 0; i < count; i++) {
             double h1 = Field.unit(6101, i, 1);
@@ -373,21 +389,25 @@ public final class WeatherEffectsRenderer {
             double rz = rawZ - maxDist;
             double ry = rawY - 6.0;
             double d = Math.hypot(rx, rz);
-            if (d < 2.2 || d > maxDist) continue;
+            if (d < 2.8 || d > maxDist) continue;
 
             int bx = (int) Math.floor(eye.x + rx), bz = (int) Math.floor(eye.z + rz);
             if (!world.getChunkManager().isChunkLoaded(bx >> 4, bz >> 4)) continue;
             int roofY = world.getTopY(Heightmap.Type.MOTION_BLOCKING, bx, bz);
             if (eye.y + ry <= roofY + 0.35) continue;
 
-            float size = (float) ((blizzard ? 1.85 : 1.35) + 0.95 * h1);
+            // Keep spindrift mist soft and well back from the lens so it never creates giant near-field circles
+            boolean isSpindrift = blizzard && i % 6 == 0 && d >= 6.5;
+            int sprite = isSpindrift ? (i % 4) : 5;
+            float size = isSpindrift
+                ? (float) (2.1 + 1.1 * h1)
+                : (float) ((blizzard ? 0.95 : 0.72) + 0.42 * h1);
+            float nearFade = (float) Field.clamp((d - 2.8) / 2.5, 0.0, 1.0);
             float distFade = (float) (1.0 - Field.clamp((d - 11.0) / (maxDist - 10.0), 0.0, 0.9));
-            float a = (blizzard ? 0.72f : 0.52f) * distFade;
+            float a = (isSpindrift ? 0.16f : (blizzard ? 0.72f : 0.56f)) * distFade * nearFade;
+            if (a <= 0.02f) continue;
             float roll = (float) (timeSec * (i % 2 == 0 ? 1.1 : -0.9) + i * 0.7);
-            // Sprite 5 = snow cluster (col=1, row=1), plus occasional spindrift puff (sprite 0..3) in blizzards!
-            int sprite = (blizzard && i % 5 == 0) ? (i % 4) : 5;
-            emitBasisPuff(b, mat, rx, ry, rz, sprite == 5 ? size : size * 1.9f, roll,
-                cr, cg, cb, sprite == 5 ? a : a * 0.32f, sprite, camRight, camUp);
+            emitBasisPuff(b, mat, rx, ry, rz, size, roll, cr, cg, cb, a, sprite, camRight, camUp);
         }
     }
 

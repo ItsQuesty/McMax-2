@@ -220,6 +220,7 @@ if (providers.gradleProperty('playtest').isPresent()) {
         if(providers.gradleProperty('hydrologyCheck').isPresent()) jvmArgs.add('-Dmcmax.hydrologyCheck=true')
         if(providers.gradleProperty('lakeCheck').isPresent()) jvmArgs.add('-Dmcmax.lakeCheck=true')
         if(providers.gradleProperty('buildWaterDemo').isPresent()) jvmArgs.add('-Dmcmax.buildWaterDemo=true')
+        if(providers.gradleProperty('redditShowcase').isPresent()) jvmArgs.add('-Dmcmax.redditShowcase=true')
         ['surveySeed','surveyBatch','surveyProbes','surveyRevisit','surveyRouteOnly'].each { option ->
             if(providers.gradleProperty(option).isPresent()) jvmArgs.add("-Dmcmax.${option}="+providers.gradleProperty(option).get())
         }

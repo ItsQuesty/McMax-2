@@ -294,9 +294,9 @@ public final class Atmosphere {
             case HABOOB -> Math.max(fog, Math.min(.88, .58 + speed * .012));
             case DUST -> Math.max(fog, Math.min(.74, .25 + speed * .02));
             case ASHFALL -> Math.max(fog, .48);
-            case HURRICANE -> Math.max(fog, .36 + .56 * rain);
-            case TORNADO -> Math.max(fog, .38 + .42 * rain);
-            case SUPERCELL, DERECHO -> Math.max(fog, .28 + .44 * rain);
+            case HURRICANE -> Math.max(fog, .24 + .26 * rain);
+            case TORNADO -> Math.max(fog, .12 + .12 * rain);
+            case SUPERCELL, DERECHO -> Math.max(fog, .20 + .20 * rain);
             case MONSOON, TROPICAL_STORM, SQUALL -> Math.max(fog, .20 + .42 * rain);
             case HEATWAVE -> Math.max(fog, .18);
             case HURRICANE_EYE -> fog * .18;

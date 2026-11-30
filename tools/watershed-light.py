@@ -197,11 +197,95 @@ def build(base, target):
                                     f"if(min({threshold}, 1.0) * watershedOutdoorFade > dither)")
             write(name, text)
 
+    # Give PositionTexColor billboards (Tornado vortices, 3D wind-slanted rain sheets, unlit particles)
+    # a clean translucent pass with no stale torch lightmap and no colortex2 square stamping, while
+    # preserving explicit gbuffers_textured_lit shaders so cave/night lit particles still respect lightmaps!
+    lit_overworld_vsh = """#version 120
+#define GBUFFER_TEXTURED
+#include "/common/solid_blocks_vertex.glsl"
+"""
+    lit_overworld_fsh = """#version 120
+#extension GL_ARB_shader_texture_lod : enable
+#define GBUFFER_TEXTURED
+#include "/common/solid_blocks_fragment.glsl"
+"""
+    lit_generic_vsh = """#version 120
+#define USE_BASIC_SH
+#ifdef USE_BASIC_SH
+    #define UNKNOWN_DIM
+#endif
+#define GBUFFER_TEXTURED
+#include "/common/solid_blocks_vertex.glsl"
+"""
+    lit_generic_fsh = """#version 120
+#extension GL_ARB_shader_texture_lod : enable
+#define USE_BASIC_SH
+#ifdef USE_BASIC_SH
+    #define UNKNOWN_DIM
+#endif
+#define GBUFFER_TEXTURED
+#include "/common/solid_blocks_fragment.glsl"
+"""
+    write("shaders/world0/gbuffers_textured_lit.vsh", lit_overworld_vsh)
+    write("shaders/world0/gbuffers_textured_lit.fsh", lit_overworld_fsh)
+    write("shaders/gbuffers_textured_lit.vsh", lit_generic_vsh)
+    write("shaders/gbuffers_textured_lit.fsh", lit_generic_fsh)
+
+    textured_vsh = """#version 120
+varying vec2 texcoord;
+varying vec4 tintColor;
+void main() {
+    gl_Position = ftransform();
+    texcoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
+    tintColor = gl_Color;
+}
+"""
+    textured_fsh = """#version 120
+uniform sampler2D tex;
+varying vec2 texcoord;
+varying vec4 tintColor;
+void main() {
+    vec4 blockColor = texture2D(tex, texcoord) * tintColor;
+    if (blockColor.a < 0.012) {
+        discard;
+    }
+    /* DRAWBUFFERS:1 */
+    gl_FragData[0] = clamp(blockColor, vec4(0.0), vec4(1.0));
+}
+"""
+    for rel in ("shaders/world0/gbuffers_textured.vsh", "shaders/gbuffers_textured.vsh"):
+        write(rel, textured_vsh)
+    for rel in ("shaders/world0/gbuffers_textured.fsh", "shaders/gbuffers_textured.fsh"):
+        write(rel, textured_fsh)
+
+    # Keep translucent weather/tornado billboards (GBUFFER_TEXTURED / GBUFFER_WEATHER) out of the DH dither
+    # discard AND discard fully-transparent quad corners so they never stamp solid squares into colortex2!
+    solid_frag = "shaders/common/solid_blocks_fragment.glsl"
+    sf = read(solid_frag)
+    sf = replace_once(sf,
+        "#if defined DISTANT_HORIZONS && !defined GBUFFER_BEACONBEAM",
+        "#if defined DISTANT_HORIZONS && !defined GBUFFER_BEACONBEAM && !defined GBUFFER_TEXTURED && !defined GBUFFER_WEATHER")
+    sf = replace_once(sf,
+        "    #if defined GBUFFER_ENTITIES\n        vec4 originalEntityColor = blockColor;",
+        """    #if defined GBUFFER_TEXTURED || defined GBUFFER_WEATHER
+        if (blockColor.a < 0.025) {
+            discard;
+        }
+    #endif
+
+    #if defined GBUFFER_ENTITIES
+        vec4 originalEntityColor = blockColor;""")
+    write(solid_frag, sf)
+
     fog = "shaders/src/fog_vertex.glsl"
     write(fog, read(fog) + """
 #if !defined THE_END && !defined NETHER && !defined UNKNOWN_DIM
     // The fog texture contains the rendered skyline. Keep it off unlit cave faces.
     frogAdjust *= smoothstep(0.06, 0.70, visibleSky);
+    #if defined GBUFFER_TEXTURED
+        // Preserve rich storm/tornado puff shading instead of washing translucent vortices into flat sky fog
+        frogAdjust *= 0.30;
+    #endif
     #ifdef DISTANT_HORIZONS
         // Decide DH fade strictly from camera skylight (never per-face visibleSky), so dark underground caves
         // and shaded undersides discard uniformly with sunlit surface blocks instead of X-raying through DH terrain.

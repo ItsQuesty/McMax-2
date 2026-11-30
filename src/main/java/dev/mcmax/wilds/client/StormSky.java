@@ -105,11 +105,12 @@ public final class StormSky {
         int reach = client.options.getCloudRenderMode().getValue() == CloudRenderMode.FAST ? 2 : 3;
         float[] envTint = weatherCloudTint(air.weather());
 
-        // Ambient regional cloud deck
+        // Ambient regional cloud deck (clear polar skies during Aurora Borealis so curtains shine unobstructed!)
+        double deckCover = air.weather() == Atmosphere.Weather.AURORA ? 0.0 : air.cloud();
         for (int i = cx - reach; i <= cx + reach; i++) {
             for (int j = cz - reach; j <= cz + reach; j++) {
-                double chance = Field.unit(8491, i, j), cover = air.cloud();
-                if (chance > cover * .76 + .09) continue;
+                double chance = Field.unit(8491, i, j), cover = deckCover;
+                if (deckCover <= 0.01 || chance > cover * .76 + .09) continue;
                 double x = (i + Field.unit(1441, i, j)) * 312 + drift - eye.x;
                 double z = (j + Field.unit(2333, i, j)) * 312 + drift * .38 - eye.z;
                 double edge = Field.clamp(1 - Math.hypot(x, z) / ((reach + .7) * 312), 0, 1);
@@ -166,22 +167,22 @@ public final class StormSky {
                     if (i % 4 == 0) addPuff(xx + 9, base - 52, zz, w * 0.98, 144, alpha * 0.52, 0.54, 7, 0.78f, 0.86f, 0.96f);
                 }
             } else if (s.isSupercell()) {
-                // Towering ominous bruised teal-green Supercell mesocyclone + low-hanging arcus shelf cloud + overshooting anvil
-                double base = 152 - eye.y;
-                int rings = 64;
+                // Towering ominous bruised teal-green Supercell mesocyclone + overshooting anvil high overhead
+                // (keep air below Y=235 clean during active Tornadoes so the sculpted 3D funnel & debris bowl stand out!)
+                double base = (s.isTornado() ? 248 : 176) - eye.y;
+                int rings = s.isTornado() ? 48 : 64;
                 for (int i = 0; i < rings; i++) {
                     int arm = i % 2;
                     double t = (i / 2) / (double) Math.max(1, rings / 2 - 1);
                     double phase = s.spin() * 0.7 + arm * Math.PI + t * 4.2;
-                    double orbit = r * (0.04 + 0.72 * t);
+                    double orbit = r * (0.10 + 0.72 * t);
                     double xx = x + Math.cos(phase) * orbit, zz = z + Math.sin(phase) * orbit;
                     double lump = Field.unit(9127, i, arm);
-                    double w = r * 0.30 * (1.06 - 0.30 * t);
-                    double h = (56 + lump * 48) * (1.36 - 0.38 * t);
-                    double y = base + (1 - t) * 84 + lump * 16;
-                    // Signature bruised green-slate supercell hail-vault & shelf coloration
-                    addPuff(xx, y, zz, w, h, alpha * 0.97, 0.48 + 0.22 * t, i % 7, 0.68f, 0.90f, 0.80f);
-                    if (i % 3 == 0) addPuff(xx, base - 38, zz, w * 0.92, 134, alpha * 0.56, 0.42, 7, 0.64f, 0.82f, 0.76f);
+                    double w = r * (s.isTornado() ? 0.24 : 0.30) * (1.06 - 0.30 * t);
+                    double h = (44 + lump * 38) * (1.30 - 0.36 * t);
+                    double y = base + (1 - t) * 72 + lump * 14;
+                    addPuff(xx, y, zz, w, h, alpha * 0.94, 0.44 + 0.22 * t, i % 7, 0.70f, 0.88f, 0.80f);
+                    if (!s.isTornado() && i % 3 == 0) addPuff(xx, base - 38, zz, w * 0.92, 134, alpha * 0.52, 0.42, 7, 0.64f, 0.82f, 0.76f);
                 }
             } else if (s.kind() == Atmosphere.StormKind.SANDSTORM) {
                 double base = 104 - eye.y;
@@ -223,7 +224,10 @@ public final class StormSky {
         RenderSystem.setShaderTexture(0, ATLAS);
         try {
             var b = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-            float hazeStart = air.hazeStartBlocks(), visibility = air.visibilityBlocks();
+            // Towering sky clouds (hurricane eyewalls, supercell anvils, spiral bands) rise above low ground mist —
+            // keep cloud atmospheric visibility >= 1150 blocks so distant storms are never erased to alpha=0 by rain fog!
+            float visibility = Math.max(air.visibilityBlocks(), 1150f);
+            float hazeStart = Math.min(visibility * 0.68f, Math.max(air.hazeStartBlocks(), 420f));
             for (int i = 0; i < puffCount; i++) {
                 draw(b, view, PUFF_ACTIVE[i], day, dusk, flash, sunDirX, sunDirY, hazeStart, visibility);
             }

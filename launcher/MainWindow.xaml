@@ -1,7 +1,7 @@
 <Window x:Class="McMax2Launcher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="McMax 2 Launcher • Continental Wilderness (v0.7.0-alpha.1)"
+        Title="McMax 2 Launcher • Continental Wilderness (v0.7.0-alpha.2)"
         Icon="mcmax2.ico"
         Width="940" Height="680" MinWidth="820" MinHeight="600"
         WindowStartupLocation="CenterScreen"
@@ -32,7 +32,7 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="McMax 2 • Continental Wilderness" FontSize="21" FontWeight="Bold" Foreground="{StaticResource BrassBrush}"/>
                         <Border Background="#183A4A" BorderBrush="#4BD4C8" BorderThickness="1" CornerRadius="10" Padding="8,2" Margin="12,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="v0.7.0-alpha.1 · MC 1.21.1 Fabric" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AquaBrush}"/>
+                            <TextBlock Text="v0.7.0-alpha.2 · MC 1.21.1 Fabric" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AquaBrush}"/>
                         </Border>
                     </StackPanel>
                     <TextBlock x:Name="WorkspacePathText" Text="Workspace: C:\Games\McMax2" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>

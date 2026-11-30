@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "game": "minecraft",
-  "versionId": "0.7.0-alpha.1",
+  "versionId": "0.7.0-alpha.2",
   "name": "McMax 2 • Continental Wilderness (Alpha)",
   "summary": "Early Alpha: 80+ continental biomes, 50 custom wildlife species, player-built sailing ships, volumetric tornadoes & hurricanes, unified farming hydrology, Watershed 32 & Watershed Light shaders. Windows DirectML edition.",
   "dependencies": {
